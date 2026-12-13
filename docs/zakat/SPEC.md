@@ -97,7 +97,7 @@ The ruling for each subtype is in the madhhab file §4.7.
 - `gold_price_per_gram`, `silver_price_per_gram`, `price_currency` (default: the family currency)
 - `hawl_start_date` (optional)
 
-The gold and silver prices are **today's prices**, entered by the user. The system does not fetch prices. When a price is missing, show a call to action to enter it and do not compute the cash nisab.
+The user selects manual or automatic mode in their preferences. [Current metal prices](../zakat.md#current-metal-prices) describes the shared Metals.Dev snapshot and fallback. The selected prices apply to the entire window, so refreshes can change previous results. Missing required prices leave dependent calculations incomplete and prompt for manual input.
 
 **Per account** (all optional; defaults come from the madhhab's §4): `intent`, `acquisition_method`, `intent_changed_on`, `new_intent`, `withdrawable`, `zakatable_percent`, `company_zakatable_percent`, `debtor_status`, `weight_grams`, `karat`, `purity`.
 
@@ -314,7 +314,7 @@ The numbers are shared across files: the tests below are engine tests that hold 
 ## 12. Assumptions, limits and sources (copy into `docs/zakat.md`)
 
 **Assumptions (all madhhabs):**
-- Gold and silver prices are entered by the user and used for the whole window.
+- Current gold and silver prices are used for the whole window.
 - Withdrawals come from the newest lot first.
 - The Hijri calendar is tabular (±1 day).
 - The weight of gold and silver is constant on the days the account has a positive balance; gold and silver lots use the same walk as cash (§6.4).
@@ -324,7 +324,6 @@ The numbers are shared across files: the tests below are engine tests that hold 
 - crops, livestock and rikaz;
 - full company zakat;
 - zakat al-fitr;
-- automatic metal prices;
 - historical metal prices;
 - moon sighting.
 
@@ -338,7 +337,7 @@ These are recorded in `docs/zakat.md` ("Decisions made during the build"). They 
 - A completed hawl stays owed at its due-date value (§6.5), for every category.
 - Manual value updates (valuations) count as market moves, not new money.
 - Prices entered in another currency are converted at today's rate.
-- A day without a stored exchange rate uses the latest earlier rate. If no rate is stored at all, today's rate is fetched once.
+- A day without a stored exchange rate uses the latest earlier rate. If none is available the page leaves the conversion unavailable instead of making a remote request.
 - Gold without a weight (or without a karat) uses its balance, converted to grams at today's price for the nisab check, and the page asks for the weight.
 - Money collected from an insolvent debtor is found from drops in the receivable's balance over the window.
 - Payments count from the start of the earliest hawl still owed or running.

@@ -73,6 +73,26 @@ class ZakatProfileTest < ActiveSupport::TestCase
     assert_includes profile.errors.attribute_names, :silver_price_per_gram
   end
 
+  test "rejects zero and malformed metal prices before decimal casting" do
+    [ "0", "0.0000", "0.00001", "invalid", "12abc" ].each do |input|
+      profile = ZakatProfile.new(user: @user, gold_price_per_gram: input, silver_price_per_gram: input)
+
+      assert_not profile.valid?, input
+      assert_includes profile.errors.attribute_names, :gold_price_per_gram
+      assert_includes profile.errors.attribute_names, :silver_price_per_gram
+    end
+  end
+
+  test "metal prices retain four decimal places and can be cleared" do
+    profile = ZakatProfile.create!(user: @user, gold_price_per_gram: "100.1234", silver_price_per_gram: "0.0001")
+    assert_equal BigDecimal("100.1234"), profile.reload.gold_price_per_gram
+    assert_equal BigDecimal("0.0001"), profile.silver_price_per_gram
+
+    profile.update!(gold_price_per_gram: "", silver_price_per_gram: " ")
+    assert_nil profile.reload.gold_price_per_gram
+    assert_nil profile.silver_price_per_gram
+  end
+
   test "price currency falls back to the family currency" do
     profile = ZakatProfile.new(user: @user)
     assert_equal @user.family.currency, profile.effective_price_currency

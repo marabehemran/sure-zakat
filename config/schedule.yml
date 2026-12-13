@@ -4,6 +4,14 @@
 # the worker then fails with `undefined method 'jid='` (we-promise/sure#1442).
 # import_market_data is scheduled dynamically by MarketDataScheduler.
 
+# Poll the shared reservation. Only the first worker after 12 hours calls Metals.Dev.
+refresh_metal_prices:
+  cron: "*/15 * * * *"
+  class: "RefreshMetalPricesJob"
+  active_job: true
+  queue: "scheduled"
+  description: "Refresh shared Zakat metal prices when due"
+
 clean_syncs:
   cron: "0 * * * *" # every hour
   class: "SyncCleanerJob"

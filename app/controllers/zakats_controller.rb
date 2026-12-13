@@ -3,6 +3,7 @@ class ZakatsController < ApplicationController
     @profile = Current.user.zakat_profile || ZakatProfile.new(user: Current.user)
     Category.find_or_create_zakat!(Current.family)
     calculator = Zakat::Calculator.new(user: Current.user, profile: @profile)
+    @prices = calculator.prices
     @result = calculator.result
     @madhhab = Zakat::Madhhab.for(@profile.madhhab)
     @settings = @profile.persisted? ? @profile.account_settings.index_by(&:account_id) : {}
@@ -21,6 +22,6 @@ class ZakatsController < ApplicationController
 
   private
     def profile_params
-      params.require(:zakat_profile).permit(:madhhab, :nisab_basis, :gold_price_per_gram, :silver_price_per_gram, :price_currency, :hawl_start_date)
+      params.require(:zakat_profile).permit(:price_mode, :madhhab, :nisab_basis, :gold_price_per_gram, :silver_price_per_gram, :price_currency, :hawl_start_date)
     end
 end

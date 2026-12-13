@@ -28,7 +28,7 @@
             <% end %>
           </dl>
 
-          <% if category.nisab && !category.meets_nisab? %>
+          <% if category.short_of_nisab&.positive? %>
             <p class="text-sm text-secondary mt-3">
               <%= t("zakats.categories.short_of_nisab", category: zakat_category_name(category.key), amount: zakat_measure(category, category.short_of_nisab)) %>
             </p>

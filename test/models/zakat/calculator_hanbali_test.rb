@@ -160,7 +160,33 @@ class Zakat::CalculatorHanbaliTest < ActiveSupport::TestCase
 
     assert_equal :price_missing, result.category(:combined).status
     assert result.alerts.any? { |a| a.key == :price_missing }
-    assert_equal 0, result.due
+    assert_equal :incomplete, result.status
+    assert_equal [ :lowest ], result.alerts.first.params[:metals]
+    assert_nil result.due
+    assert_nil result.category(:combined).due
+    assert_nil result.early_payment
+  end
+
+  test "lowest ignores a stored zero and still uses the available price" do
+    @profile.update_columns(gold_price_per_gram: 0)
+    cash(1000, since: 400)
+
+    assert_equal :complete, result.status
+    assert_equal 714, result.money_nisab
+    assert_equal 25, result.due
+    assert result.alerts.any? { |alert| alert.key == :enter_both_prices }
+  end
+
+  test "a usable lowest basis cannot supply missing metal grams" do
+    @profile.update!(silver_price_per_gram: nil)
+    cash(10_000, since: 400)
+    balance(account(OtherAsset, "silver_savings"), 400, 1000)
+
+    assert_equal 8500, result.money_nisab
+    assert_equal :incomplete, result.status
+    assert_nil result.partial_due
+    assert_nil result.due
+    assert_equal [ :silver ], result.alerts.first.params[:metals]
   end
 
   test "Shafi'i results are unchanged by the Hanbali options" do

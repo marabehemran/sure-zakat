@@ -6,16 +6,21 @@
     <p class="text-sm text-secondary mt-1"><%= t(".subtitle.#{@madhhab.key}") %></p>
   </header>
 
+  <% if @prices.status != :manual %>
+    <%= render "metal_prices", prices: @prices %>
+  <% end %>
   <%= render "alerts", result: @result, syncing: @syncing %>
 
   <% if @result.line_items.empty? && @result.liabilities.empty? %>
     <%= render DS::EmptyState.new(icon: "hand-coins", title: t(".empty.title"), description: t(".empty.description")) %>
   <% else %>
-    <%= render "summary", result: @result %>
-    <%= render "early_payment", result: @result, madhhab: @madhhab %>
+    <% if @result.complete? %>
+      <%= render "summary", result: @result %>
+      <%= render "early_payment", result: @result, madhhab: @madhhab %>
+    <% end %>
     <%= render "categories", result: @result, madhhab: @madhhab %>
     <%= render "explanation", result: @result, madhhab: @madhhab %>
-    <%= render "monthly", result: @result %>
+    <%= render "monthly", result: @result if @result.complete? %>
   <% end %>
 
   <%= render "settings", profile: @profile %>

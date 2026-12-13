@@ -1,6 +1,6 @@
 <%# locals: (profile:) %>
 
-<section class="space-y-3" id="zakat_settings">
+<section class="space-y-3" id="zakat_settings" tabindex="-1">
   <div>
     <h2 class="text-lg font-medium text-primary"><%= t("zakats.settings.title") %></h2>
     <p class="text-sm text-secondary"><%= t("zakats.settings.subtitle") %></p>
@@ -8,18 +8,28 @@
 
   <%= render DS::Card.new do %>
     <%= styled_form_with model: profile, scope: :zakat_profile, url: zakat_path, method: :patch, class: "space-y-4" do |form| %>
+      <%= form.select :price_mode, ZakatProfile::PRICE_MODES.map { |mode| [ t("zakats.settings.modes.#{mode}"), mode ] },
+            { label: t("zakats.settings.price_mode"), help_text: t("zakats.settings.mode_hint") } %>
+      <fieldset class="space-y-2">
+        <legend class="text-sm font-medium text-primary"><%= t("zakats.settings.manual_prices") %></legend>
+        <div class="grid grid-cols-1 @3xl:grid-cols-3 gap-4">
+          <% %i[gold silver].each do |metal| %>
+            <%= form.number_field :"#{metal}_price_per_gram", label: t("zakats.settings.#{metal}_price"),
+                  value: profile.price_per_gram(metal), min: "0.0001", step: "0.0001",
+                  aria: { describedby: "zakat_prices_hint" } %>
+          <% end %>
+          <%= form.select :price_currency, currency_picker_options_for_family,
+                          { label: t("zakats.settings.price_currency"), include_blank: t("zakats.settings.family_currency", currency: Current.family.currency) } %>
+        </div>
+        <p id="zakat_prices_hint" class="text-xs text-secondary"><%= t("zakats.settings.prices_hint") %></p>
+      </fieldset>
       <div class="grid grid-cols-1 @3xl:grid-cols-2 gap-4">
-        <%= form.number_field :gold_price_per_gram, label: t("zakats.settings.gold_price"), step: "0.0001", min: 0 %>
-        <%= form.number_field :silver_price_per_gram, label: t("zakats.settings.silver_price"), step: "0.0001", min: 0 %>
-        <%= form.select :price_currency, currency_picker_options_for_family,
-                        { label: t("zakats.settings.price_currency"), include_blank: t("zakats.settings.family_currency", currency: Current.family.currency) } %>
         <%= form.select :madhhab, ZakatProfile::MADHHABS.map { |key| [ t("zakats.madhhabs.#{key}"), key ] },
                         { label: t("zakats.settings.madhhab"), help_text: t("zakats.settings.madhhab_hint") } %>
         <%= form.select :nisab_basis, profile.madhhab_rules.nisab_bases.map { |basis| [ t("zakats.settings.bases.#{basis}"), basis ] },
                         { label: t("zakats.settings.nisab_basis") } %>
         <%= form.date_field :hawl_start_date, label: t("zakats.settings.hawl_start_date") %>
       </div>
-      <p class="text-xs text-secondary"><%= t("zakats.settings.prices_hint") %></p>
       <%= form.submit t("zakats.settings.save") %>
     <% end %>
   <% end %>

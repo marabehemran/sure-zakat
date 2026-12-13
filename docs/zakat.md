@@ -37,6 +37,34 @@ The full specification is in [`docs/zakat/SPEC.md`](zakat/SPEC.md).
 - **Rules, sources and limits:** a section you can expand at the bottom of the
   page.
 
+## Current metal prices
+
+Manual mode is the default. Automatic mode is an individual preference. It leaves
+the manual prices and their currency in the profile as a fallback. Set
+`METALS_DEV_API_KEY` in the worker environment and run the scheduled Sidekiq
+queue. Selecting automatic mode queues a refresh. Reload after it completes.
+Page views only read stored data.
+
+The worker requests [Metals.Dev latest rates](https://metals.dev/docs) once for
+both metals in USD per gram. It divides each price by the response's USD per
+unit of the family currency, including ILS. One database snapshot serves all
+families. A row lock reserves each attempt before HTTP, including failed attempts.
+Scheduled checks run every 15 minutes while the request interval is at least
+12 hours. This allows at most 62 requests in 31 days for one shared database.
+Other deployments using the same key do not share this budget.
+
+A missing, unsupported or stale quote falls back to the saved manual inputs
+and is marked on the page. Either provider timestamp reaching 12 hours makes
+the quote stale. A failed refresh leaves the previous snapshot and last
+successful update time intact. Without the required inputs, independent
+categories can still be shown but the total is unavailable.
+
+**Historical limitation.** Both modes use one current price pair for the entire
+three-Hijri-year window. A refresh, switching modes or falling back to manual
+prices can change earlier nisab crossings, hawl dates, metal valuations and
+previously displayed amounts due. The calculation is rebuilt on read. It does
+not retain verified historical metal prices or freeze past results.
+
 ## How it is calculated
 
 Everything is **computed on read** from the `balances` table, the settings and
@@ -136,7 +164,7 @@ sync runs, a banner says the figures may change.
 ## Assumptions
 
 From the spec:
-- Gold and silver prices are entered by the user and used for the whole window.
+- Current manual or automatic prices apply to the whole window.
 - Withdrawals come from the newest lot first. This protects the hawl of older
   money.
 - The Hijri calendar is tabular (±1 day).
@@ -164,10 +192,10 @@ Decisions made during the build:
   type.
 - Manual value updates (valuations) count as market moves, not new money.
 - Prices entered in another currency are converted at today's rate.
-- A day without a stored exchange rate uses the latest earlier rate. If no rate
-  is stored at all, today's rate is fetched once.
-- Weighed gold and silver are valued at pure grams × the price per gram you
-  entered (spec §4.7). Gold without a weight (or without a karat) uses its
+- A day without a stored exchange rate uses the latest earlier rate. Without
+  one, the rate is unavailable. The page does not call an FX provider.
+- Weighed gold and silver are valued at pure grams × the selected price per
+  gram (spec §4.7). Gold without a weight (or without a karat) uses its
   balance, converted to grams at today's price for the nisab check, and the
   page asks for the weight.
 - Money collected from an insolvent debtor is found from drops in the
@@ -179,12 +207,12 @@ Decisions made during the build:
 ## Limits and what is not supported
 
 - Only the last three Hijri years are checked.
-- The nisab is constant across the window, because prices are entered once.
+- The nisab is constant across the window, using the current prices.
 - Not supported:
   - crops, livestock and rikaz (buried treasure);
   - full company zakat;
   - zakat al-fitr;
-  - automatic or historical metal prices;
+  - historical metal prices;
   - moon sighting;
   - other madhhabs (planned).
 

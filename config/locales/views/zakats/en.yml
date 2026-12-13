@@ -46,6 +46,16 @@ en:
       enter_price: Enter today's gold or silver price below to compute the cash nisab.
       nearest_due_date: Next due date
       no_hawl: No hawl (one lunar year) is running.
+    metal_prices:
+      source: "Metals.Dev · %{currency} per gram"
+      fresh: Current automatic prices
+      updated: "Last successful update: %{time} %{zone}"
+      stale: Automatic prices are over 12 hours old.
+      unavailable: Automatic prices are not available yet.
+      unsupported: "Automatic prices are unavailable for %{currency}."
+      fallback: Using saved manual prices where available. Check the manual amounts and currency before relying on this calculation.
+      settings: Review price settings
+      history: Current prices also apply to earlier years. Past amounts may change with each refresh.
     early_payment:
       title: Pay everything now
       description:
@@ -94,7 +104,11 @@ en:
       syncing: Balances are updating; figures may change.
       enter_both_prices: Enter both the gold and the silver price for the Hanbali nisab (the lower of the two).
       below_nisab_after_debts: A hawl completed, but after deducting your debts the rest was below the nisab, so no zakat is due for it (Hanbali).
-      price_missing: "Enter today's %{metal} price per gram to compute the cash nisab."
+      incomplete: Zakat cannot be calculated yet
+      partial: Only some categories could be calculated
+      partial_due: "Subtotal due for calculated categories only, before payments: %{amount}"
+      price_missing: "Enter today's %{metal} price per gram to calculate the total."
+      edit_prices: Update metal prices
       hawl_broke: "%{category}: the hawl broke on %{broke_on}; the new hawl started on %{new_start}."
       negative_balance: "%{account} has a negative balance; it counts as zero."
       fx_missing: "%{account} has no exchange rate; it is left out."
@@ -195,7 +209,13 @@ en:
       paid: Paid
     settings:
       title: Zakat settings
-      subtitle: Today's metal prices set the cash nisab. The app does not fetch prices.
+      subtitle: Current prices apply to the entire calculation window. Changing prices can change past amounts due.
+      price_mode: Metal price source
+      modes:
+        manual: Manual
+        automatic: Automatic (Metals.Dev)
+      mode_hint: Automatic prices refresh about every 12 hours. If unavailable or stale, your saved manual prices are used where available. Save and reload after the first refresh.
+      manual_prices: Manual prices and fallback
       gold_price: Gold price per gram (24k)
       silver_price: Silver price per gram (pure)
       price_currency: Price currency
@@ -208,7 +228,7 @@ en:
         silver: 595 g of silver
         lowest: The lower of 85 g gold and 595 g silver
       hawl_start_date: Your hawl start date (optional)
-      prices_hint: The same prices are used for every day in the window.
+      prices_hint: Enter a positive price with up to four decimal places, or leave it blank if unknown. The same prices apply to every day in the window.
       save: Save settings
     account_settings:
       title: Account settings
@@ -275,8 +295,8 @@ en:
           jewelry: Worn, permissible jewelry is exempt; hoarded jewelry counts.
       limits_title: Assumptions and limits
       limits:
-        prices: Gold and silver prices are entered by you and used for the whole window.
-        metal_value: "Weighed gold and silver are valued at pure grams times the price per gram you entered; without a weight, the account balance is used."
+        prices: The selected current prices apply to the entire window. They are not verified historical prices.
+        metal_value: "Weighed gold and silver are valued at pure grams times the selected price per gram; without a weight, the account balance is used."
         calendar: The Hijri calendar is tabular and can differ by one day from moon sighting.
         crypto: Crypto is treated as cash.
         gold_nisab: The gold nisab is 85 g (al-Fiqh al-Manhaji cites 96 g).

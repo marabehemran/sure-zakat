@@ -16,6 +16,7 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
     cash(8000, since: 500)
 
     category = result.category(:cash)
+    assert_equal :complete, result.status
     assert_equal :below_nisab, category.status
     assert_equal 0, result.due
     assert_equal 500, category.short_of_nisab
@@ -328,7 +329,62 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
     assert_nil result.money_nisab
     assert_equal :price_missing, result.category(:cash).status
     assert result.alerts.any? { |a| a.key == :price_missing }
+    assert_equal :incomplete, result.status
+    assert_nil result.due
+    assert_nil result.remaining
+    assert_nil result.early_payment
+    assert_nil result.advance_credit
+    assert_empty result.monthly
+  end
+
+  test "a stored zero silver basis cannot be replaced by the gold price" do
+    @profile.update_columns(nisab_basis: "silver", silver_price_per_gram: 0)
+    cash(100, since: 400)
+
+    assert_nil result.money_nisab
+    assert_nil result.category(:cash).due
+    assert_equal [ :silver ], result.alerts.first.params[:metals]
+
+    @profile.update!(silver_price_per_gram: 1)
+    assert_equal 595, result.money_nisab
     assert_equal 0, result.due
+  end
+
+  test "a missing cash basis preserves an independent silver assessment" do
+    @profile.update!(gold_price_per_gram: nil)
+    silver = account(OtherAsset, "silver_savings")
+    balance(silver, 400, 1000)
+    assert_equal :complete, result.status
+    assert_equal 25, result.due
+    assert_empty result.alerts
+
+    cash(10_000, since: 400)
+    assert_equal :partial, result.status
+    assert_equal 25, result.category(:silver).due
+    assert_equal 25, result.partial_due
+    assert_nil result.due
+    assert_nil result.remaining
+  end
+
+  test "unweighed silver needs its own price even with a valid gold basis" do
+    @profile.update!(silver_price_per_gram: nil)
+    cash(10_000, since: 400)
+    balance(account(OtherAsset, "silver_savings"), 400, 1000)
+
+    assert_equal :partial, result.status
+    assert_equal 250, result.partial_due
+    assert_equal [ :silver ], result.alerts.first.params[:metals]
+    assert_nil result.category(:silver).wealth_today
+    assert_nil result.category(:silver).short_of_nisab
+  end
+
+  test "exempt accounts alone do not require metal prices" do
+    @profile.update!(gold_price_per_gram: nil, silver_price_per_gram: nil)
+    account(OtherAsset, "collectibles")
+
+    assert_equal :no_eligible_accounts, result.status
+    assert_nil result.due
+    assert_empty result.alerts
   end
 
   test "line items carry the rule, source, percent and FX rate" do

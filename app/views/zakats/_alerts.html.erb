@@ -6,9 +6,19 @@
       <%= render DS::Alert.new(message: t("zakats.alerts.syncing"), variant: :info, live: :status) %>
     <% end %>
     <% result.alerts.each do |alert| %>
+      <% if alert.key == :price_missing %>
+        <%= render DS::Alert.new(title: t("zakats.alerts.#{result.status}"), variant: :warning, live: :status) do %>
+          <% if (subtotal = result.partial_due) %>
+            <p class="privacy-sensitive"><%= t("zakats.alerts.partial_due", amount: zakat_money(subtotal)) %></p>
+          <% end %>
+          <% alert.params[:metals].each do |metal| %>
+            <p><%= t("zakats.alerts.price_missing", metal: t("zakats.metals.#{metal}")) %></p>
+          <% end %>
+          <%= link_to t("zakats.alerts.edit_prices"), "#zakat_settings", class: "underline text-link" %>
+        <% end %>
+        <% next %>
+      <% end %>
       <% message = case alert.key
-         when :price_missing
-           t("zakats.alerts.price_missing", metal: t("zakats.metals.#{alert.params[:basis]}"))
          when :hawl_broke
            t("zakats.alerts.hawl_broke", category: zakat_category_name(alert.params[:category]),
              broke_on: zakat_dates(alert.params[:broke_on]), new_start: zakat_dates(alert.params[:new_start]))
@@ -17,7 +27,7 @@
          else
            t("zakats.alerts.#{alert.key}", account: alert.params[:account]&.name)
          end %>
-      <%= render DS::Alert.new(message: message, variant: alert.key == :price_missing ? :warning : :info) %>
+      <%= render DS::Alert.new(message: message, variant: :info) %>
     <% end %>
   </div>
 <% end %>

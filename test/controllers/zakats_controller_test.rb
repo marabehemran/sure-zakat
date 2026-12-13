@@ -2,6 +2,7 @@ require "test_helper"
 
 class ZakatsControllerTest < ActionDispatch::IntegrationTest
   include EntriesTestHelper
+  include ActiveJob::TestHelper
 
   setup do
     sign_in @user = users(:family_admin)
@@ -125,12 +126,43 @@ class ZakatsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#zakat_explanation", count: 0
   end
 
-  test "the summary asks for a price when none is entered" do
-    @profile.update!(gold_price_per_gram: nil)
+  test "stored zero shows actionable price settings instead of confirmed totals" do
+    @profile.update_column(:gold_price_per_gram, 0)
 
     get zakat_path
 
-    assert_select "section", text: /Enter today's gold or silver price below to compute the cash nisab/
+    assert_select "#zakat_alerts [role=status] a[href='#zakat_settings']"
+    assert_select "#zakat_settings input[type=number][min='0.0001'][step='0.0001'][aria-describedby=zakat_prices_hint]", count: 2
+    assert_select "input[name='zakat_profile[gold_price_per_gram]']" do |inputs|
+      assert_predicate inputs.first["value"], :blank?
+    end
+    assert_select "#zakat_due, #zakat_remaining, #zakat_monthly", count: 0
+    assert_select "h2", text: "Pay everything now", count: 0
+    assert_select "#zakat_category_cash", text: /Price needed/
+  end
+
+  test "partial assessment labels the subtotal and keeps cash visible" do
+    @profile.update!(silver_price_per_gram: nil)
+    silver = @user.family.accounts.create!(owner: @user, name: "Silver", balance: 0, currency: "USD",
+                                           accountable: OtherAsset.new(subtype: "silver_savings"))
+    Balance.create!(account: silver, date: 400.days.ago.to_date, currency: "USD", balance: 1000, start_cash_balance: 1000)
+
+    get zakat_path
+
+    assert_select "#zakat_alerts", text: /Subtotal due.*\$250.00/m
+    assert_select "#zakat_alerts", text: /silver price per gram/
+    assert_select "#zakat_due, #zakat_remaining, #zakat_monthly", count: 0
+    assert_select "#zakat_category_cash", text: /\$250.00/
+    assert_select "#zakat_category_silver", text: /No zakat/, count: 0
+  end
+
+  test "zero and nonnumeric prices cannot replace saved prices" do
+    patch zakat_path, params: { zakat_profile: { gold_price_per_gram: "0", silver_price_per_gram: "12abc" } }
+
+    assert_redirected_to zakat_path
+    assert_predicate flash[:alert], :present?
+    assert_equal 100, @profile.reload.gold_price_per_gram
+    assert_equal 1.2, @profile.silver_price_per_gram
   end
 
   test "picking Hanbali in the settings saves it with the lowest basis" do
@@ -164,5 +196,63 @@ class ZakatsControllerTest < ActionDispatch::IntegrationTest
     get root_path
 
     assert_select "a[href='#{zakat_path}']"
+  end
+
+  test "automatic prices change the assessment without changing manual inputs or calling HTTP during rendering" do
+    with_env_overrides("METALS_DEV_API_KEY" => "fixture-secret") do
+      request = stub_request(:get, "https://api.metals.dev/v1/latest")
+        .with(query: { api_key: "fixture-secret", unit: "g", currency: "USD" })
+        .to_return(body: {
+          status: "success", currency: "USD", unit: "g", metals: { gold: 200, silver: 2 },
+          currencies: { ILS: 0.25 }, timestamps: { metal: Time.current.iso8601, currency: Time.current.iso8601 }
+        }.to_json)
+
+      assert_enqueued_with(job: RefreshMetalPricesJob) do
+        patch zakat_path, params: { zakat_profile: { price_mode: "automatic" } }
+      end
+      get zakat_path
+      assert_select "[role=status]", text: /Automatic prices are not available/
+      assert_select "#zakat_due", text: "$250.00"
+      assert_not_requested request
+
+      RefreshMetalPricesJob.perform_now
+      get zakat_path
+      assert_select "[role=status]", text: /Metals.Dev.*USD.*200.0000.*Last successful update/m
+      assert_select "#zakat_due", text: "$0.00"
+      assert_not_includes response.body, "fixture-secret"
+      assert_equal 100, @profile.reload.gold_price_per_gram
+      assert_equal 1.2, @profile.silver_price_per_gram
+
+      travel 13.hours do
+        get zakat_path
+        assert_select "[role=status]", text: /over 12 hours old/
+        assert_select "#zakat_due", text: "$250.00"
+      end
+
+      patch zakat_path, params: { zakat_profile: { price_mode: "manual" } }
+      get zakat_path
+      assert_select "#zakat_due", text: "$250.00"
+      assert_select "select[name='zakat_profile[price_mode]'] option[selected][value=manual]"
+      assert_requested request, times: 1
+    end
+  end
+
+  test "automatic mode without a key or fallback leaves the total unavailable" do
+    with_env_overrides("METALS_DEV_API_KEY" => nil) do
+      @profile.update!(price_mode: "automatic", gold_price_per_gram: nil, silver_price_per_gram: nil)
+      RefreshMetalPricesJob.perform_now
+      get zakat_path
+
+      assert_select "#zakat_due, #zakat_remaining", count: 0
+      assert_select "#zakat_alerts", text: /cannot be calculated/
+      assert_select "a[href='#zakat_settings']", minimum: 1
+    end
+  end
+
+  test "manual conversion never fetches a missing exchange rate during rendering" do
+    @profile.update!(price_currency: "ILS")
+    ExchangeRate.expects(:find_or_fetch_rate).never
+    get zakat_path
+    assert_response :success
   end
 end

@@ -1,9 +1,26 @@
 # What the zakat page shows, computed on read (spec §6.8). Amounts are in the
 # family currency.
 Zakat::Result = Data.define(
-  :currency, :today, :due, :paid, :remaining, :advance_credit, :early_payment,
+  :status, :currency, :today, :due, :paid, :remaining, :advance_credit, :early_payment,
   :money_nisab, :debts, :categories, :line_items, :liabilities, :alerts, :monthly
 ) do
+  # Combined shares are explanatory rows, not independent assessments.
+  def self.status_for(categories)
+    assessments = categories.reject { |category| category.status == :combined }
+    return :no_eligible_accounts if assessments.empty?
+    return :complete if assessments.none?(&:price_missing?)
+
+    assessments.all?(&:price_missing?) ? :incomplete : :partial
+  end
+
+  def complete?
+    status == :complete
+  end
+
+  def partial_due
+    categories.filter_map(&:due).sum(0.to_d) if status == :partial
+  end
+
   def category(key)
     categories.find { |category| category.key == key.to_sym }
   end
@@ -30,11 +47,16 @@ class Zakat::Result
       hawl_start && Zakat::HijriDate.from_date(hawl_start)
     end
 
+    def price_missing?
+      status == :price_missing
+    end
+
     def meets_nisab?
-      nisab.present? && wealth_today >= nisab
+      nisab.present? && wealth_today.present? && wealth_today >= nisab
     end
 
     def short_of_nisab
+      return if price_missing?
       return 0.to_d if nisab.nil? || meets_nisab?
 
       nisab - wealth_today

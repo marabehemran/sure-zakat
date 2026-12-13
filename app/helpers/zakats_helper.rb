@@ -1,6 +1,8 @@
 module ZakatsHelper
   def zakat_money(amount, currency = @result.currency)
-    format_money(Money.new(amount || 0, currency))
+    return t("zakats.show.none") if amount.nil?
+
+    format_money(Money.new(amount, currency))
   end
 
   def zakat_grams(grams)
@@ -10,9 +12,11 @@ module ZakatsHelper
   # A category's nisab or wealth: grams for gold and silver, nisab parts for
   # the combined card, money otherwise.
   def zakat_measure(category, amount)
+    return t("zakats.show.none") if amount.nil?
+
     case category.unit
     when :grams then zakat_grams(amount)
-    when :parts then t("zakats.show.parts", parts: number_with_precision(amount || 0, precision: 3, strip_insignificant_zeros: true))
+    when :parts then t("zakats.show.parts", parts: number_with_precision(amount, precision: 3, strip_insignificant_zeros: true))
     else zakat_money(amount)
     end
   end

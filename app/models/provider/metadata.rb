@@ -1,10 +1,11 @@
 class Provider
   module Metadata
     # Account providers declare theirs on their adapter (declares_connection metadata:).
-    # These have no connection of their own: Plaid EU shares Plaid's, and property
-    # valuation (AVM) providers value a property rather than link accounts.
+    # Plaid EU shares Plaid's connection. Metal quotes and property valuations
+    # do not require a linked account.
     UNDECLARED = {
       plaid_eu:       { region: "EU",      kinds: %w[Bank],            maturity: :stable, logo_text: "PL", logo_color: "#4f46e5", domain: "plaid.com", tier: "Paid", name: "Plaid EU" },
+      metals_dev:     { region: "Global",  kinds: %w[Metals],          maturity: :beta,   logo_text: "MD", domain: "metals.dev", name: "Metals.Dev" },
       # Property valuation (AVM) providers
       rentcast:       { region: "US",      kinds: %w[Property],        maturity: :beta,   logo_text: "RC", logo_color: "#2563eb", domain: "rentcast.io", name: "RentCast" },
       realie:         { region: "US",      kinds: %w[Property],        maturity: :beta,   logo_text: "RE", logo_color: "#0d9488", domain: "realie.ai" },
