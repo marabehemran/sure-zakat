@@ -4,7 +4,8 @@ class Zakat::Payments
   def initialize(user:, window:, converter:)
     @converter = converter
     category_ids = user.family.categories.zakat.select(:id)
-    @entries = Entry.where(account_id: user.finance_accounts.select(:id), entryable_type: "Transaction", excluded: false)
+    @entries = Entry.excluding_pending
+      .where(account_id: user.finance_accounts.select(:id), entryable_type: "Transaction", excluded: false)
       .where(entryable_id: Transaction.where(category_id: category_ids).select(:id))
       .where(date: window)
       .pluck(:date, :amount, :currency)
