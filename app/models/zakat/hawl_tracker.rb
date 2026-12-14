@@ -12,8 +12,8 @@
 class Zakat::HawlTracker
   # `lots` are the open hawls today (estimates at today's value); `completed`
   # are finished hawls, with their value on the due date.
-  Outcome = Data.define(:status, :hawl_start, :due_date, :broke_on, :lots, :completed) do
-    def initialize(status:, hawl_start: nil, due_date: nil, broke_on: nil, lots: [], completed: [])
+  Outcome = Data.define(:status, :hawl_start, :due_date, :broke_on, :lots, :completed, :missing_index) do
+    def initialize(status:, hawl_start: nil, due_date: nil, broke_on: nil, lots: [], completed: [], missing_index: nil)
       super
     end
   end
@@ -29,9 +29,9 @@ class Zakat::HawlTracker
     end
 
     @dates = dates
-    @values = values.map(&:to_d)
-    @nisab_values = nisab_values ? nisab_values.map(&:to_d) : @values
-    @flows = flows&.map(&:to_d)
+    @values = values.map { |value| value&.to_d }
+    @nisab_values = nisab_values ? nisab_values.map { |value| value&.to_d } : @values
+    @flows = flows&.map { |value| value&.to_d }
     @nisab = nisab&.to_d
     @rule = rule.to_sym
     @today = dates.last
@@ -67,6 +67,8 @@ class Zakat::HawlTracker
       dates.each_with_index do |date, index|
         next if hawl_start_date && date < hawl_start_date
 
+        return missing(index) if nisab_values[index].nil? || values[index].nil?
+
         if nisab_values[index] < nisab
           broke_on = date if lots
           lots = nil
@@ -75,6 +77,8 @@ class Zakat::HawlTracker
         end
 
         if lots
+          return missing(index) if flows && flows[index].nil?
+
           apply_flow(lots, flows ? flows[index] : 0.to_d, date)
           spread_market_move(lots, values[index] - lots.sum { |lot| lot[:amount] }, date)
           lots.reject! { |lot| lot[:amount] <= 0 }
@@ -107,7 +111,9 @@ class Zakat::HawlTracker
       completed = []
 
       dates.each_with_index do |date, index|
-        if values[index] <= 0
+        # A missing conversion here represents positive stock. Its monetary
+        # value matters only on an anniversary or for the current open lot.
+        if values[index]&.zero? || values[index]&.negative?
           start = nil
           next
         end
@@ -115,8 +121,17 @@ class Zakat::HawlTracker
         start ||= date
         next unless anniversary(start) == date
 
+        return missing(index) if values[index].nil?
+
         completed << Zakat::Lot.new(start_date: start, amount: values[index], due_date: date) if values[index] >= nisab
         start = date + 1
+      end
+
+      # All anniversaries were valued. Today's unpriced stock only prevents
+      # estimating the open lot, whose dates are already known.
+      if values.last.nil?
+        return Outcome.new(status: status(completed, :in_hawl), hawl_start: start, due_date: anniversary(start),
+                           completed: completed, missing_index: values.size - 1)
       end
 
       if values.last.positive?
@@ -126,6 +141,10 @@ class Zakat::HawlTracker
       else
         Outcome.new(status: status(completed, :empty), completed: completed)
       end
+    end
+
+    def missing(index)
+      Outcome.new(status: :fx_missing, missing_index: index)
     end
 
     def status(completed, otherwise)

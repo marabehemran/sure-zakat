@@ -8,9 +8,9 @@ Zakat::Result = Data.define(
   def self.status_for(categories)
     assessments = categories.reject { |category| category.status == :combined }
     return :no_eligible_accounts if assessments.empty?
-    return :complete if assessments.none?(&:price_missing?)
+    return :complete if assessments.none?(&:unavailable?)
 
-    assessments.all?(&:price_missing?) ? :incomplete : :partial
+    assessments.all?(&:unavailable?) ? :incomplete : :partial
   end
 
   def complete?
@@ -18,7 +18,7 @@ Zakat::Result = Data.define(
   end
 
   def partial_due
-    categories.filter_map(&:due).sum(0.to_d) if status == :partial
+    categories.filter_map(&:due).sum(0.to_d) if status == :partial && due.nil?
   end
 
   def category(key)
@@ -51,12 +51,16 @@ class Zakat::Result
       status == :price_missing
     end
 
+    def unavailable?
+      price_missing? || status == :fx_missing
+    end
+
     def meets_nisab?
       nisab.present? && wealth_today.present? && wealth_today >= nisab
     end
 
     def short_of_nisab
-      return if price_missing?
+      return if unavailable? || wealth_today.nil?
       return 0.to_d if nisab.nil? || meets_nisab?
 
       nisab - wealth_today

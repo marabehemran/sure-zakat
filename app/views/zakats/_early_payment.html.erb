@@ -6,6 +6,7 @@
     <div class="space-y-1">
       <h2 class="text-base font-medium text-primary"><%= t("zakats.early_payment.title") %></h2>
       <p class="text-sm text-secondary"><%= t("zakats.early_payment.description.#{madhhab.key}") %></p>
+      <p class="text-sm text-secondary"><%= t(result.complete? ? "zakats.early_payment.scope" : "zakats.early_payment.incomplete") %></p>
       <p class="text-xl font-medium text-primary tabular-nums privacy-sensitive"><%= zakat_money(result.early_payment) %></p>
     </div>
   </div>

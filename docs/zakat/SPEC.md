@@ -82,7 +82,7 @@ The ruling for each subtype is in the madhhab file §4.7.
 
 ### 4.9 Technical cases
 - A negative asset balance counts as 0, with a warning on that line.
-- Foreign currency: convert to the family currency at the **same day's** rate (`exchange_to(currency, date:)`, or a cached converter like `Goal::CurrencyConverter`).
+- Foreign currency: use `Zakat::CurrencyConverter` for the stored direct rate to the family currency on the valuation date or the latest valid prior date. Batch load one series per pair including a pre-window seed. Never fall forward or fetch during rendering.
 - Status `disabled`, `pending_deletion` or `draft`: excluded.
 - `exclude_from_reports`: **included**. Zakat is a religious duty, not a report, and the user can mark the account exempt.
 - Account scope: `Current.user.finance_accounts` only.
@@ -337,7 +337,9 @@ These are recorded in `docs/zakat.md` ("Decisions made during the build"). They 
 - A completed hawl stays owed at its due-date value (§6.5), for every category.
 - Manual value updates (valuations) count as market moves, not new money.
 - Prices entered in another currency are converted at today's rate.
-- A day without a stored exchange rate uses the latest earlier rate. If none is available the page leaves the conversion unavailable instead of making a remote request.
+- Missing FX is unknown. Skip unused flows, zero contributions and days before an applicable manual start. For trade, positive stock establishes presence even when its price in family currency is unavailable. Check monetary value on anniversaries and for today's open lot. Convert deductible liabilities on due dates and for today's estimate.
+- Derive status from independent assessments, excluding combined display rows. Missing assessments yield partial or incomplete results. A known gross with gaps in settlement, current debt or month-end data is partial. Suppress only dependent totals. Alerts identify the pair, purpose and outer bounds of affected dates, which may be nonconsecutive.
+- No maximum rate age, triangulation or historical metal quotes are assumed. Manual metal prices use today's applicable FX throughout the window. Recalculating after a price change or historical backfill may change past dues.
 - Gold without a weight (or without a karat) uses its balance, converted to grams at today's price for the nisab check, and the page asks for the weight.
 - Money collected from an insolvent debtor is found from drops in the receivable's balance over the window.
 - Payments count from the start of the earliest hawl still owed or running.

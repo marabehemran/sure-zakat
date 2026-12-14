@@ -23,8 +23,9 @@ class Zakat::Calculator
       status = Zakat::Result.status_for(categories)
       if status == :complete
         due = categories.filter_map(&:due).sum(0.to_d)
-        paid = paid_between(paid_from(categories), today)
-        early_payment = categories.select(&:meets_nisab?).sum(0.to_d) { |category| madhhab.rate * category.value_today }
+        paid = payments.total(paid_from(categories)..today)
+        breakdown = monthly(categories)
+        status = :partial if converter.gaps.any?
       end
 
       Zakat::Result.new(
@@ -33,16 +34,16 @@ class Zakat::Calculator
         today: today,
         due: due,
         paid: paid,
-        remaining: due && [ due - paid, 0 ].max,
-        advance_credit: due && [ paid - due, 0 ].max,
-        early_payment: early_payment,
+        remaining: paid && [ due - paid, 0 ].max,
+        advance_credit: paid && [ paid - due, 0 ].max,
+        early_payment: early_payment(categories),
         money_nisab: money_nisab,
         debts: debts_today,
         categories: categories,
         line_items: line_items,
         liabilities: liabilities,
         alerts: alerts(categories),
-        monthly: status == :complete ? monthly(categories) : []
+        monthly: breakdown || []
       )
     end
   end
@@ -55,6 +56,13 @@ class Zakat::Calculator
   end
 
   private
+    def early_payment(categories)
+      assessments = categories.reject { |category| category.status == :combined }
+      return if assessments.empty? || assessments.any? { |category| !category.nisab || !category.wealth_today || !category.value_today }
+
+      assessments.select(&:meets_nisab?).sum(0.to_d) { |category| madhhab.rate * category.value_today }
+    end
+
     def madhhab
       @madhhab ||= Zakat::Madhhab.for(profile.madhhab)
     end
@@ -98,8 +106,7 @@ class Zakat::Calculator
 
     def price_per_gram(metal)
       price = prices.price_per_gram(metal)
-      rate = price && converter.rate(prices.currency, today)
-      price && rate && price.to_d * rate
+      converter.convert(price.to_d, prices.currency, today) if price
     end
 
     def money_nisab
@@ -161,15 +168,6 @@ class Zakat::Calculator
       { values: values, flows: flows }
     end
 
-    def fx_rates(account)
-      @fx_rates ||= {}
-      @fx_rates[account.id] ||= dates.map { |date| converter.rate(account.currency, date) }
-    end
-
-    def fx_missing?(account)
-      fx_rates(account).last.nil?
-    end
-
     # Percent per day; it only varies for property and vehicles whose intent
     # changed (spec §4.6).
     def percents(account)
@@ -186,14 +184,13 @@ class Zakat::Calculator
       @money_series ||= {}
       @money_series[account.id] ||= begin
         native = native_series[account.id]
-        rates = fx_rates(account)
         pcts = percents(account)
 
         values = dates.each_index.map do |i|
-          rates[i] ? [ native[:values][i], 0 ].max * rates[i] * pcts[i] : 0.to_d
+          converter.convert([ native[:values][i], 0 ].max * pcts[i], account.currency, dates[i])
         end
         flows = dates.each_index.map do |i|
-          rates[i] ? native[:flows][i] * rates[i] * pcts[i] : 0.to_d
+          converter.convert(native[:flows][i] * pcts[i], account.currency, dates[i])
         end
         { values: values, flows: flows }
       end
@@ -209,7 +206,7 @@ class Zakat::Calculator
       price = price_per_gram(metal)
       return nil unless price&.positive?
 
-      money_series(account)[:values].map { |value| value / price }
+      money_series(account)[:values].map { |value| value && value / price }
     end
 
     # Money value per day. Weighed gold and silver are worth their pure grams
@@ -222,8 +219,8 @@ class Zakat::Calculator
         grams = METALS.include?(metal) ? madhhab.pure_grams(account, settings[account.id]) : nil
         price = grams && price_per_gram(metal)
 
-        if grams && price
-          native_series[account.id][:values].map { |value| value.positive? ? grams * price : 0.to_d }
+        if grams && prices.price_per_gram(metal)
+          native_series[account.id][:values].map { |value| value.positive? ? (price && grams * price) : 0.to_d }
         else
           money_series(account)[:values]
         end
@@ -233,7 +230,46 @@ class Zakat::Calculator
     def sum_series(series)
       return [ 0.to_d ] * dates.size if series.empty?
 
-      series.transpose.map(&:sum)
+      series.transpose.map { |amounts| sum_known(amounts) }
+    end
+
+    def sum_known(amounts)
+      amounts.sum(0.to_d) unless amounts.include?(nil)
+    end
+
+    # The tracker decides which days and flows mattered. Attribute a blocked
+    # assessment to the contributing currencies, including the uncovered span.
+    def check_coverage(outcome, members)
+      index = outcome.missing_index
+      return unless index
+
+      if outcome.status != :fx_missing
+        members.each do |account|
+          converter.record_gap(account.currency, today, :inventory) if value_series(account).last.nil?
+        end
+      elsif members.any? { |account| value_series(account)[index].nil? }
+        members.each do |account|
+          values = value_series(account)
+          (index...dates.size).each do |i|
+            converter.record_gap(account.currency, dates[i], :balance) if values[i].nil?
+          end
+        end
+      else
+        members.each do |account|
+          converter.record_gap(account.currency, dates[index], :flow) if money_series(account)[:flows][index].nil?
+        end
+      end
+    end
+
+    def missing_price_status(metals)
+      return :price_missing unless metals.any? { |metal| prices.price_per_gram(metal) && !price_per_gram(metal) }
+
+      converter.record_gap(prices.currency, today, :metal)
+      :fx_missing
+    end
+
+    def basis_metals
+      profile.nisab_basis == "lowest" ? METALS : [ profile.nisab_basis.to_sym ]
     end
 
     # --- Categories ---------------------------------------------------------
@@ -259,6 +295,8 @@ class Zakat::Calculator
         hawl_start_date: rule == :every_day ? profile.hawl_start_date : nil
       ).outcome
 
+      outcome = outcome.with(status: missing_price_status(basis_metals)) unless money_nisab
+      check_coverage(outcome, members)
       build_category(key, :money, money_nisab, values.last, values.last, outcome)
     end
 
@@ -267,7 +305,9 @@ class Zakat::Calculator
     # empties takes from the newest lots; price changes are market moves.
     def metal_category(key, members)
       gram_series = members.map { |account| gram_series(account, key) }
-      return price_missing_category(key, members) if gram_series.any?(&:nil?)
+      if gram_series.any?(&:nil?) || (prices.price_per_gram(key) && !price_per_gram(key))
+        return price_missing_category(key, members)
+      end
 
       grams = sum_series(gram_series)
       values = sum_series(members.map { |account| value_series(account) })
@@ -278,12 +318,15 @@ class Zakat::Calculator
         rule: madhhab.nisab_rule(key), hawl_start_date: profile.hawl_start_date
       ).outcome
 
+      check_coverage(outcome, members)
       build_category(key, :grams, nisab, grams.last, values.last, outcome)
     end
 
     def metal_flows(values)
       values.each_with_index.map do |value, index|
         previous = index.zero? ? 0.to_d : values[index - 1]
+        next if previous.nil? || value.nil?
+
         if previous <= 0 && value.positive? then value
         elsif previous.positive? && value <= 0 then -previous
         else 0.to_d
@@ -292,8 +335,8 @@ class Zakat::Calculator
     end
 
     def price_missing_category(key, members)
-      value_today = members.sum(0.to_d) { |account| value_series(account).last }
-      outcome = Zakat::HawlTracker::Outcome.new(status: :price_missing)
+      value_today = sum_known(members.map { |account| value_series(account).last })
+      outcome = Zakat::HawlTracker::Outcome.new(status: missing_price_status([ key ]))
       build_category(key, :grams, madhhab.nisab_grams(key), nil, value_today, outcome)
     end
 
@@ -305,7 +348,7 @@ class Zakat::Calculator
         wealth_today: wealth_today, value_today: value_today, status: outcome.status,
         hawl_start: outcome.hawl_start, due_date: outcome.due_date, broke_on: outcome.broke_on,
         lots: outcome.lots, completed: outcome.completed,
-        due: outcome.status == :price_missing ? nil : madhhab.rate * outcome.completed.sum(0.to_d, &:amount)
+        due: outcome.status.in?([ :price_missing, :fx_missing ]) ? nil : madhhab.rate * outcome.completed.sum(0.to_d, &:amount)
       )
     end
 
@@ -335,7 +378,11 @@ class Zakat::Calculator
     # the parts: gold g / 85 + silver g / 595 + other money / cash nisab (D-13).
     def combined_category(members)
       parts = combined_parts
-      return combined_price_missing(members) unless parts
+      unless parts
+        required = METALS.select { |metal| members(metal).any? }
+        required |= basis_metals unless money_nisab
+        return combined_price_missing(members, missing_price_status(required))
+      end
 
       values = pooled_values
       flows = sum_series(members.map { |account| money_series(account)[:flows] }) if madhhab.lots?
@@ -344,23 +391,30 @@ class Zakat::Calculator
         rule: :every_day, hawl_start_date: profile.hawl_start_date
       ).outcome
 
+      check_coverage(outcome, members)
       completed = outcome.completed.map { |lot| after_debts(lot, values, parts) }
-      @zeroed_by_debts = outcome.completed.zip(completed).any? { |before, after| before.amount.positive? && after.amount.zero? }
-      status = if completed.any? { |lot| lot.amount.positive? } then :due
-      elsif outcome.lots.any? then :in_hawl
-      else :below_nisab
-      end
-
+      status = combined_status(outcome, completed)
       Zakat::Result::Category.new(
         key: :combined, unit: :parts, nisab: 1.to_d, nisab_rule: :every_day,
-        wealth_today: net_parts(parts.last, debts_today), value_today: [ values.last - debts_today, 0 ].max,
+        wealth_today: parts.last && debts_today && net_parts(parts.last, debts_today),
+        value_today: values.last && debts_today && [ values.last - debts_today, 0 ].max,
         status: status, hawl_start: outcome.hawl_start, due_date: outcome.due_date, broke_on: outcome.broke_on,
-        lots: outcome.lots, completed: completed, due: madhhab.rate * completed.sum(0.to_d, &:amount)
+        lots: outcome.lots, completed: completed.compact,
+        due: status == :fx_missing ? nil : madhhab.rate * completed.sum(0.to_d, &:amount)
       )
     end
 
+    def combined_status(outcome, completed)
+      return :fx_missing if outcome.missing_index || completed.include?(nil)
+
+      @zeroed_by_debts = outcome.completed.zip(completed).any? { |before, after| before.amount.positive? && after.amount.zero? }
+      return :due if completed.any? { |lot| lot.amount.positive? }
+
+      outcome.lots.any? ? :in_hawl : :below_nisab
+    end
+
     def combined_share_category(key, members)
-      value = members.sum(0.to_d) { |account| value_series(account).last }
+      value = sum_known(members.map { |account| value_series(account).last })
       metal = METALS.include?(key)
       wealth = if metal
         series = members.map { |account| gram_series(account, key) }
@@ -376,10 +430,10 @@ class Zakat::Calculator
       )
     end
 
-    def combined_price_missing(members)
+    def combined_price_missing(members, status)
       Zakat::Result::Category.new(
         key: :combined, unit: :parts, nisab: 1.to_d, nisab_rule: :every_day, wealth_today: nil,
-        value_today: members.sum(0.to_d) { |account| value_series(account).last }, status: :price_missing,
+        value_today: sum_known(members.map { |account| value_series(account).last }), status: status,
         hawl_start: nil, due_date: nil, broke_on: nil, lots: [], completed: [], due: nil
       )
     end
@@ -401,6 +455,8 @@ class Zakat::Calculator
           silver_grams = sum_series(silver)
           money = sum_series(%i[cash trade shares].flat_map { |key| members(key) }.map { |account| money_series(account)[:values] })
           dates.each_index.map do |i|
+            next if gold_grams[i].nil? || silver_grams[i].nil? || money[i].nil?
+
             madhhab.nisab_parts(gold_grams: gold_grams[i], silver_grams: silver_grams[i], money: money[i], money_nisab: money_nisab)
           end
         end
@@ -414,7 +470,8 @@ class Zakat::Calculator
       return lot unless madhhab.deduct_debts?
 
       index = dates.index(lot.due_date)
-      debts = debt_series[index]
+      debts = debt_at(index)
+      return unless debts
       return lot if debts.zero?
 
       total = values[index]
@@ -433,16 +490,19 @@ class Zakat::Calculator
       parts - debts / money_nisab
     end
 
-    # The balance owed on every liability, per day, in the family currency.
-    def debt_series
-      @debt_series ||= sum_series(accounts.select(&:liability?).map do |account|
-        rates = fx_rates(account)
-        native_series[account.id][:values].each_with_index.map { |value, i| rates[i] ? [ value, 0 ].max * rates[i] : 0.to_d }
-      end)
+    # Only due dates and today's net estimate consume liability conversions.
+    def debt_at(index)
+      @debts ||= {}
+      @debts.fetch(index) do
+        @debts[index] = sum_known(accounts.select(&:liability?).map do |account|
+          amount = [ native_series[account.id][:values][index], 0 ].max
+          converter.convert(amount, account.currency, dates[index], purpose: :debt)
+        end)
+      end
     end
 
     def debts_today
-      madhhab.deduct_debts? ? debt_series.last : 0.to_d
+      madhhab.deduct_debts? && zakatable_members.any? ? debt_at(dates.size - 1) : 0.to_d
     end
 
     # --- Explanation table --------------------------------------------------
@@ -458,10 +518,10 @@ class Zakat::Calculator
     def line_item(account)
       ruling = ruling(account)
       balance = native_series[account.id][:values].last
-      fx_rate = fx_rates(account).last
+      fx_rate = converter.rate(account.currency, today)
       notes = ruling.notes.dup
       notes << :negative_balance if balance.negative? && account.asset?
-      notes << :fx_missing if fx_rate.nil?
+      notes << :fx_missing if fx_rate.nil? && account.asset? && value_series(account).last.nil?
 
       Zakat::LineItem.new(
         account: account, balance: balance, currency: account.currency, fx_rate: fx_rate,
@@ -482,29 +542,20 @@ class Zakat::Calculator
     end
 
     def payments
-      @payments ||= begin
-        category_ids = user.family.categories.zakat.select(:id)
-        Entry.where(account_id: user.finance_accounts.select(:id), entryable_type: "Transaction", excluded: false)
-          .where(entryable_id: Transaction.where(category_id: category_ids).select(:id))
-          .where(date: dates.first..today)
-          .pluck(:date, :amount, :currency)
-          .map { |date, amount, entry_currency| [ date, amount.to_d * (converter.rate(entry_currency, date) || 0) ] }
-      end
-    end
-
-    def paid_between(from, to)
-      payments.sum(0.to_d) { |date, amount| date.between?(from, to) ? amount : 0 }
+      @payments ||= Zakat::Payments.new(user: user, window: dates.first..today, converter: converter)
     end
 
     # --- Alerts and monthly breakdown ---------------------------------------
 
     def missing_prices(categories)
-      metals = categories.filter_map { |category| category.key if category.unit == :grams && category.wealth_today.nil? }
+      metals = categories.filter_map do |category|
+        category.key if category.unit == :grams && category.wealth_today.nil? && !prices.price_per_gram(category.key)
+      end
       return metals if money_nisab || categories.all? { |category| category.unit == :grams }
 
       # A required metal price also satisfies the lowest available basis.
       basis = profile.nisab_basis.to_sym
-      return metals if basis == :lowest && metals.any?
+      return metals if (basis == :lowest && metals.any?) || basis_metals.any? { |metal| prices.price_per_gram(metal) }
 
       metals | [ basis ]
     end
@@ -524,21 +575,22 @@ class Zakat::Calculator
       end
       line_items.select { |item| item.rule_key == :receivable_insolvent }.each do |item|
         collected = collected_amount(item.account)
-        list << Zakat::Result::Alert.new(key: :receivable_collected, params: { account: item.account, amount: collected }) if collected.positive?
+        next unless collected.positive?
+
+        params = { account: item.account, amount: collected, currency: item.currency }
+        list << Zakat::Result::Alert.new(key: :receivable_collected, params: params)
       end
       (line_items + liabilities).each do |item|
         list << Zakat::Result::Alert.new(key: :negative_balance, params: { account: item.account }) if item.negative_balance?
-        list << Zakat::Result::Alert.new(key: :fx_missing, params: { account: item.account }) if item.notes.include?(:fx_missing)
       end
-      list
+      list + converter.gaps.map { |gap| Zakat::Result::Alert.new(key: :fx_missing, params: gap) }
     end
 
     # Money collected from an insolvent debtor shows as drops in the
     # receivable's balance over the window (spec §4.7).
     def collected_amount(account)
       values = native_series[account.id][:values]
-      drops = values.each_cons(2).sum(0.to_d) { |before, after| [ before - after, 0 ].max }
-      drops * (fx_rates(account).last || 0)
+      values.each_cons(2).sum(0.to_d) { |before, after| [ before - after, 0 ].max }
     end
 
     def monthly(categories)
@@ -546,15 +598,20 @@ class Zakat::Calculator
         month_end = [ month.end_of_month, today ].min
         index = dates.index(month_end)
         wealth = categories.to_h do |category|
-          value = category.key == :combined ? pooled_values[index] : members(category.key).sum(0.to_d) { |account| value_series(account)[index] }
-          [ category.key, value ]
+          group = category.key == :combined ? zakatable_members : members(category.key)
+          amounts = group.map do |account|
+            value = value_series(account)[index]
+            converter.record_gap(account.currency, month_end, :monthly) if value.nil? && month_end != today
+            value
+          end
+          [ category.key, sum_known(amounts) ]
         end
         months = month..month.end_of_month
         due = categories.sum(0.to_d) do |category|
           madhhab.rate * category.completed.select { |lot| months.cover?(lot.due_date) }.sum(0.to_d, &:amount)
         end
 
-        Zakat::Result::Month.new(month: month, wealth: wealth, due: due, paid: paid_between(month, month_end))
+        Zakat::Result::Month.new(month: month, wealth: wealth, due: due, paid: payments.total(month..month_end))
       end
     end
 end

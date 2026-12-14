@@ -13,7 +13,7 @@
         <dt class="text-secondary"><%= t("zakats.summary.paid") %></dt>
         <dd class="text-primary tabular-nums privacy-sensitive" id="zakat_paid"><%= zakat_money(result.paid) %></dd>
       </div>
-      <% if result.advance_credit.positive? %>
+      <% if result.advance_credit&.positive? %>
         <div class="flex justify-between gap-2">
           <dt class="text-secondary"><%= t("zakats.summary.advance_credit") %></dt>
           <dd class="text-success tabular-nums privacy-sensitive"><%= zakat_money(result.advance_credit) %></dd>

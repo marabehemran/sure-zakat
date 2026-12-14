@@ -46,11 +46,18 @@ module ZakatsHelper
     end, ", ")
   end
 
+  def zakat_fx_warning(gap)
+    first = format_date(gap[:first])
+    period = gap[:first] == gap[:last] ? first : t("zakats.alerts.fx_period", first: first, last: format_date(gap[:last]))
+    t("zakats.alerts.fx_missing", from: gap[:from], to: gap[:to], period: period,
+      purpose: t("zakats.alerts.fx_purpose.#{gap[:purpose]}"))
+  end
+
   def zakat_status_pill(category)
     tone = case category.status
     when :due then :warning
     when :in_hawl then :info
-    when :price_missing then :error
+    when :price_missing, :fx_missing then :error
     when :combined then :info
     else :neutral
     end

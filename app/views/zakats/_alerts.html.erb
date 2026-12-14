@@ -5,25 +5,34 @@
     <% if syncing %>
       <%= render DS::Alert.new(message: t("zakats.alerts.syncing"), variant: :info, live: :status) %>
     <% end %>
-    <% result.alerts.each do |alert| %>
-      <% if alert.key == :price_missing %>
-        <%= render DS::Alert.new(title: t("zakats.alerts.#{result.status}"), variant: :warning, live: :status) do %>
-          <% if (subtotal = result.partial_due) %>
-            <p class="privacy-sensitive"><%= t("zakats.alerts.partial_due", amount: zakat_money(subtotal)) %></p>
-          <% end %>
-          <% alert.params[:metals].each do |metal| %>
-            <p><%= t("zakats.alerts.price_missing", metal: t("zakats.metals.#{metal}")) %></p>
-          <% end %>
-          <%= link_to t("zakats.alerts.edit_prices"), "#zakat_settings", class: "underline text-link" %>
+    <% warnings, notices = result.alerts.partition { |alert| alert.key.in?([ :fx_missing, :price_missing ]) } %>
+    <% if warnings.any? %>
+      <%= render DS::Alert.new(title: t("zakats.alerts.#{result.status}"), variant: :warning, live: :status) do %>
+        <% if (subtotal = result.partial_due) %>
+          <p class="privacy-sensitive"><%= t("zakats.alerts.partial_due", amount: zakat_money(subtotal)) %></p>
         <% end %>
-        <% next %>
+        <% warnings.each do |warning| %>
+          <% if warning.key == :fx_missing %>
+            <p><%= zakat_fx_warning(warning.params) %></p>
+          <% else %>
+            <% warning.params[:metals].each do |metal| %>
+              <p><%= t("zakats.alerts.price_missing", metal: t("zakats.metals.#{metal}")) %></p>
+            <% end %>
+            <%= link_to t("zakats.alerts.edit_prices"), "#zakat_settings", class: "underline text-link" %>
+          <% end %>
+        <% end %>
+        <% if warnings.any? { |warning| warning.key == :fx_missing } %>
+          <p><%= t("zakats.alerts.fx_action") %></p>
+        <% end %>
       <% end %>
+    <% end %>
+    <% notices.each do |alert| %>
       <% message = case alert.key
          when :hawl_broke
            t("zakats.alerts.hawl_broke", category: zakat_category_name(alert.params[:category]),
              broke_on: zakat_dates(alert.params[:broke_on]), new_start: zakat_dates(alert.params[:new_start]))
          when :receivable_collected
-           t("zakats.alerts.receivable_collected", account: alert.params[:account].name, amount: zakat_money(alert.params[:amount]))
+           t("zakats.alerts.receivable_collected", account: alert.params[:account].name, amount: zakat_money(alert.params[:amount], alert.params[:currency]))
          else
            t("zakats.alerts.#{alert.key}", account: alert.params[:account]&.name)
          end %>

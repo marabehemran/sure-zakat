@@ -14,13 +14,11 @@
   <% if @result.line_items.empty? && @result.liabilities.empty? %>
     <%= render DS::EmptyState.new(icon: "hand-coins", title: t(".empty.title"), description: t(".empty.description")) %>
   <% else %>
-    <% if @result.complete? %>
-      <%= render "summary", result: @result %>
-      <%= render "early_payment", result: @result, madhhab: @madhhab %>
-    <% end %>
+    <%= render "summary", result: @result if @result.due %>
+    <%= render "early_payment", result: @result, madhhab: @madhhab if @result.early_payment %>
     <%= render "categories", result: @result, madhhab: @madhhab %>
     <%= render "explanation", result: @result, madhhab: @madhhab %>
-    <%= render "monthly", result: @result if @result.complete? %>
+    <%= render "monthly", result: @result if @result.monthly.any? %>
   <% end %>
 
   <%= render "settings", profile: @profile %>

@@ -57,7 +57,9 @@ en:
       settings: Review price settings
       history: Current prices also apply to earlier years. Past amounts may change with each refresh.
     early_payment:
-      title: Pay everything now
+      title: Early payment estimate based on today’s balances
+      scope: "Outstanding zakat from completed years is calculated separately. This estimate excludes previous obligations and recorded payments."
+      incomplete: "Some figures are unavailable. This estimate covers today’s balances only and cannot establish the outstanding amount."
       description:
         shafii: "Paying early is allowed in the Shafi'i school. This is 2.5% of today's value in every category at or above its nisab."
         hanbali: "Paying early is allowed in the Hanbali school, up to two years ahead. This is 2.5% of today's combined value after debts, if it is at or above the nisab."
@@ -88,6 +90,7 @@ en:
       in_hawl: Hawl running
       below_nisab: Below nisab
       price_missing: Price needed
+      fx_missing: Exchange rate needed
       empty: Nothing held
       combined: Counted in the combined nisab
     nisab_rules:
@@ -105,13 +108,23 @@ en:
       enter_both_prices: Enter both the gold and the silver price for the Hanbali nisab (the lower of the two).
       below_nisab_after_debts: A hawl completed, but after deducting your debts the rest was below the nisab, so no zakat is due for it (Hanbali).
       incomplete: Zakat cannot be calculated yet
-      partial: Only some categories could be calculated
+      partial: Some Zakat figures are unavailable
       partial_due: "Subtotal due for calculated categories only, before payments: %{amount}"
       price_missing: "Enter today's %{metal} price per gram to calculate the total."
       edit_prices: Update metal prices
       hawl_broke: "%{category}: the hawl broke on %{broke_on}; the new hawl started on %{new_start}."
       negative_balance: "%{account} has a negative balance; it counts as zero."
-      fx_missing: "%{account} has no exchange rate; it is left out."
+      fx_missing: "Missing %{from} → %{to} exchange rate for %{purpose} (%{period})."
+      fx_period: "%{first} – %{last}"
+      fx_action: "Affected figures are unavailable. Check the currencies and ask your administrator to sync historical rates on or before the first affected date. Reload after syncing."
+      fx_purpose:
+        balance: historical balances and hawl tracking
+        flow: account flows and hawl tracking
+        debt: debt deductions
+        payment: payments or refunds
+        metal: today's metal prices
+        inventory: today’s inventory value and early payment estimate
+        monthly: month-end balances
       receivable_collected: "%{account}: %{amount} was collected from an insolvent debtor. Pay zakat for the past years on the collected amount."
     explanation:
       title: How we calculated it

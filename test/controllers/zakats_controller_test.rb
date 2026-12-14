@@ -137,7 +137,7 @@ class ZakatsControllerTest < ActionDispatch::IntegrationTest
       assert_predicate inputs.first["value"], :blank?
     end
     assert_select "#zakat_due, #zakat_remaining, #zakat_monthly", count: 0
-    assert_select "h2", text: "Pay everything now", count: 0
+    assert_select "h2", text: I18n.t("zakats.early_payment.title"), count: 0
     assert_select "#zakat_category_cash", text: /Price needed/
   end
 
@@ -254,5 +254,18 @@ class ZakatsControllerTest < ActionDispatch::IntegrationTest
     ExchangeRate.expects(:find_or_fetch_rate).never
     get zakat_path
     assert_response :success
+    assert_select "#zakat_alerts", text: /ILS → USD.*metal prices/m
+    assert_select "#zakat_due", count: 0
+  end
+
+  test "unconverted payment leaves gross visible without a false remaining amount" do
+    create_transaction(account: @account, amount: 100, currency: "ILS", category: Category.find_or_create_zakat!(@user.family))
+    get zakat_path
+
+    assert_response :success
+    assert_select "#zakat_alerts", text: /ILS → USD.*payments/m
+    assert_select "#zakat_due", text: "$250.00"
+    assert_select "#zakat_remaining", text: "-"
+    assert_select "#zakat_paid", text: "-"
   end
 end

@@ -25,7 +25,7 @@ The full specification is in [`docs/zakat/SPEC.md`](zakat/SPEC.md).
 - **How we calculated it:** one row per account. It shows the balance, FX rate,
   category, rule, percent counted, zakatable amount and source link. Debts are
   listed separately as "not deducted (Shafi'i)".
-- **Pay everything now:** early payment, which is allowed in the Shafi'i school.
+- **Early payment estimate** uses today's balances. Outstanding obligations and recorded payments are calculated separately.
 - **Monthly breakdown:** the last 12 months. For each month: wealth per category
   at month end, zakat for years completed in that month, and payments.
 - **Settings:**
@@ -192,8 +192,21 @@ Decisions made during the build:
   type.
 - Manual value updates (valuations) count as market moves, not new money.
 - Prices entered in another currency are converted at today's rate.
-- A day without a stored exchange rate uses the latest earlier rate. Without
-  one, the rate is unavailable. The page does not call an FX provider.
+- Conversion uses the stored direct rate into the family currency on the
+  relevant date, then the most recent valid earlier rate, with no age limit.
+  Only positive finite rates qualify. A later quote cannot fill an earlier
+  gap. Same-currency amounts use 1 and zero amounts need no quote.
+- A missing required balance or flow leaves the affected hawl unresolved.
+  Independent categories can still show a subtotal (partial). If no
+  assessment is available the calculation is incomplete. A combined
+  assessment depends on the whole pool and applicable due-date debts.
+- Payments and refunds use their entry dates. Missing coverage can leave
+  gross due visible while paid, credit and remaining are unavailable. A
+  month outside the settlement period can have a missing payment total
+  without changing settlement. An early estimate uses today's inputs only.
+- Check the pair and date range in the warning. Restore the missing history
+  through exchange-rate synchronization and reload. The page reads stored
+  rates only. Current metal prices still apply across the window.
 - Weighed gold and silver are valued at pure grams × the selected price per
   gram (spec §4.7). Gold without a weight (or without a karat) uses its
   balance, converted to grams at today's price for the nisab check, and the
