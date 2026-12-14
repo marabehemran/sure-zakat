@@ -28,6 +28,8 @@ class Category < ApplicationRecord
 
   validate :category_level_limit
   validate :parent_in_same_family
+  # Only the upgrade SQL may introduce the transitional role.
+  validates :zakat_role, exclusion: { in: %w[unresolved] }, if: :will_save_change_to_zakat_role?
 
   before_save :inherit_color_from_parent
   after_update :propagate_color_to_subcategories, if: :saved_change_to_color?
@@ -36,6 +38,7 @@ class Category < ApplicationRecord
   # reassignment (which touches entries to bust report caches) still sees the
   # transactions; nullify then runs as the safety net.
   before_destroy :reassign_transactions_to_nothing, prepend: true
+  before_destroy :protect_zakat_payments, prepend: true
 
   scope :alphabetically, -> { order(:name) }
   scope :recently_used, -> { where.not(last_used_at: nil).order(last_used_at: :desc) }
@@ -50,9 +53,9 @@ class Category < ApplicationRecord
   # was created, which can be any member's (transfer fees create it under the
   # request's locale), so every supported locale's name counts.
   scope :fees, -> { where(name: LanguagesHelper::SUPPORTED_LOCALES.map { |locale| I18n.t(FEES_NAME_KEY, locale: locale) }.uniq) }
-  # The default Zakat category, matched by name the same way as Fees. Payments
-  # in it count as zakat paid on the zakat page.
-  scope :zakat, -> { where(name: LanguagesHelper::SUPPORTED_LOCALES.map { |locale| I18n.t(ZAKAT_NAME_KEY, locale: locale) }.uniq) }
+  ZAKAT_ROLES = %w[primary legacy unresolved].freeze
+  scope :zakat, -> { where(zakat_role: ZAKAT_ROLES) }
+
   # Legacy scopes - classification removed; these now return all categories
   scope :incomes, -> { all }
   scope :expenses, -> { all }
@@ -191,11 +194,34 @@ class Category < ApplicationRecord
   end
 
   class << self
-    # The zakat page counts payments in this category; families created before
-    # it was a default get it on their first visit.
     def find_or_create_zakat!(family)
-      family.categories.zakat.first ||
-        family.categories.create!(name: I18n.t(ZAKAT_NAME_KEY), color: ZAKAT_COLOR, lucide_icon: ZAKAT_ICON)
+      categories = family.categories
+      primary = categories.find_by(zakat_role: "primary")
+      return primary if primary
+
+      transaction do
+        Family.lock.find(family.id)
+        primary = categories.find_by(zakat_role: "primary")
+        next primary if primary
+
+        # A translated label may already belong to an unrelated category.
+        label = I18n.t(ZAKAT_NAME_KEY)
+        name = label
+        suffix = 2
+        while categories.exists?(name: name)
+          name = "#{label} (#{suffix})"
+          suffix += 1
+        end
+
+        categories.create!(name: name, color: ZAKAT_COLOR, lucide_icon: ZAKAT_ICON, zakat_role: "primary")
+      end
+    end
+
+    def destroy_all_for!(family)
+      transaction(requires_new: true) do
+        Family.lock.find(family.id)
+        family.categories.order(:id).lock.each(&:destroy!)
+      end
     end
 
     def ids_with_transactions(family:, category_ids:)
@@ -251,6 +277,7 @@ class Category < ApplicationRecord
     end
 
     def bootstrap!
+      Category.find_or_create_zakat!(new.family)
       default_categories.each do |name, color, icon|
         find_or_create_by!(name: name) do |category|
           category.color = color
@@ -361,7 +388,6 @@ class Category < ApplicationRecord
           [ I18n.t("models.category.defaults.services"),              "#7c3aed", "briefcase" ],
           [ I18n.t("models.category.defaults.fees"),                  "#6b7280", "receipt" ],
           [ I18n.t("models.category.defaults.savings_and_investments"), "#059669", "piggy-bank" ],
-          [ I18n.t(ZAKAT_NAME_KEY),                                   ZAKAT_COLOR, ZAKAT_ICON ],
           [ investment_contributions_name,                       "#0d9488", "trending-up" ]
         ]
       end
@@ -371,8 +397,22 @@ class Category < ApplicationRecord
     self.color = parent.color if subcategory? && parent
   end
 
+  def zakat_category?
+    ZAKAT_ROLES.include?(zakat_role)
+  end
+
+  def validate_replacement!(replacement)
+    return if !zakat_category? && !replacement&.zakat_category?
+    return if zakat_role == "legacy" && replacement&.zakat_role == "primary" && family_id == replacement.family_id
+    return unless transactions.exists?
+
+    errors.add(:base, I18n.t("models.category.protected_zakat"))
+    raise ActiveRecord::RecordInvalid, self
+  end
+
   def replace_and_destroy!(replacement)
     transaction do
+      validate_replacement!(replacement)
       Transaction.reassign_category!(transactions, replacement&.id)
       destroy!
     end
@@ -457,6 +497,14 @@ class Category < ApplicationRecord
   private
     def propagate_color_to_subcategories
       subcategories.update_all(color: color, updated_at: Time.current)
+    end
+
+    def protect_zakat_payments
+      return if destroyed_by_association&.active_record == Family
+      return unless zakat_category? && transactions.exists?
+
+      errors.add(:base, I18n.t("models.category.protected_zakat"))
+      throw :abort
     end
 
     def reassign_transactions_to_nothing

@@ -100,7 +100,7 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
 
   test "each completed year is owed separately, less Zakat category payments" do
     account = cash(10_000, since: 800)
-    zakat = @family.categories.create!(name: "Zakat", color: "#0f766e", lucide_icon: "hand-coins")
+    zakat = Category.find_or_create_zakat!(@family)
     create_transaction(account: account, amount: 250, category: zakat, date: @today - 5)
 
     assert_equal 2, result.category(:cash).completed.size
@@ -296,7 +296,7 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
   # Spec test 17
   test "a Zakat category payment reduces the remaining amount" do
     account = cash(10_000, since: 400)
-    zakat = @family.categories.create!(name: "Zakat", color: "#0f766e", lucide_icon: "hand-coins")
+    zakat = Category.find_or_create_zakat!(@family)
     create_transaction(account: account, amount: 100, category: zakat, date: @today - 5)
 
     assert_equal 250, result.due
@@ -306,7 +306,7 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
 
   test "overpayment shows as advance credit" do
     account = cash(10_000, since: 400)
-    zakat = @family.categories.create!(name: "Zakat", color: "#0f766e", lucide_icon: "hand-coins")
+    zakat = Category.find_or_create_zakat!(@family)
     create_transaction(account: account, amount: 300, category: zakat, date: @today - 5)
 
     assert_equal 0, result.remaining

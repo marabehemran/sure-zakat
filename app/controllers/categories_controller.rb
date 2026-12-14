@@ -89,14 +89,18 @@ class CategoriesController < ApplicationController
   end
 
   def destroy
-    @category.destroy
+    unless @category.destroy
+      return redirect_back_or_to categories_path, alert: @category.errors.full_messages.to_sentence
+    end
 
     redirect_back_or_to categories_path, notice: t(".success")
   end
 
   def destroy_all
-    Current.family.categories.destroy_all
+    Category.destroy_all_for!(Current.family)
     redirect_back_or_to categories_path, notice: t(".success")
+  rescue ActiveRecord::RecordNotDestroyed, ActiveRecord::RecordInvalid => error
+    redirect_back_or_to categories_path, alert: record_error_message(error)
   end
 
   def bootstrap

@@ -21,13 +21,58 @@ class ZakatsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#zakat_remaining", text: "$250.00"
   end
 
-  test "the first visit creates the Zakat category once" do
-    @user.family.categories.zakat.destroy_all
-
-    assert_difference -> { @user.family.categories.zakat.count }, 1 do
+  test "reading Zakat does not initialize categories" do
+    assert_no_difference -> { @user.family.categories.count } do
       get zakat_path
-      get zakat_path
+      assert_response :success
     end
+  end
+
+  test "renaming the ILS payment category preserves the settled balance across visits" do
+    @user.family.update!(currency: "ILS")
+    @account.update!(currency: "ILS")
+    @account.balances.first.update!(currency: "ILS", balance: 200_000, start_cash_balance: 200_000)
+    category = Category.find_or_create_zakat!(@user.family)
+    create_transaction(account: @account, currency: "ILS", amount: 2000, category: category)
+    amounts = -> {
+      result = Zakat::Calculator.new(user: @user, profile: @profile).result
+      [ result.due, result.paid, result.remaining ]
+    }
+    assert_equal [ 5000, 2000, 3000 ], amounts.call
+    patch category_path(category), params: { category: { name: "My Zakat Payments" } }
+    assert_equal "My Zakat Payments", category.reload.name
+
+    assert_no_difference -> { @user.family.categories.count } do
+      2.times do
+        get zakat_path
+        assert_response :success
+      end
+    end
+    assert_equal category, Category.find_or_create_zakat!(@user.family)
+    assert_equal [ 5000, 2000, 3000 ], amounts.call
+  end
+
+  test "bulk deletion rolls back ordinary categories and their assignments if Zakat is protected" do
+    family = @user.family
+    primary = Category.find_or_create_zakat!(family)
+    create_transaction(account: @account, category: primary, amount: 100)
+    ordinary = categories(:food_and_drink)
+    entry = create_transaction(account: @account, category: ordinary, amount: 50)
+    ids = family.categories.order(:id).ids
+
+    delete destroy_all_categories_path
+
+    assert_response :redirect
+    assert_equal I18n.t("models.category.protected_zakat"), flash[:alert]
+    assert_equal ids, family.categories.reload.order(:id).ids
+    assert_equal ordinary.id, entry.entryable.reload.category_id
+  end
+
+  test "general category updates cannot grant the Zakat role" do
+    category = categories(:food_and_drink)
+    patch category_path(category), params: { category: { name: "Grocer", zakat_role: "primary" } }
+    assert_equal "Grocer", category.reload.name
+    assert_nil category.zakat_role
   end
 
   test "a Zakat category payment lowers the remaining amount" do

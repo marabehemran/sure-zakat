@@ -28,7 +28,7 @@ that change results.
 ### Data and scope
 | # | Decision | Why |
 |---|---|---|
-| T1 | The "Zakat" category is found by its translated name (like `Category.fees`), with no key column and no third migration. It is created on the first visit if missing. **(owner)** | No category key column exists. |
+| T1 | Only family-scoped primary, legacy and unresolved roles identify payments. The upgrade freezes ambiguous previous matches as unresolved. | `Category.zakat`, `Category.find_or_create_zakat!`, SPEC §6.6 |
 | T2 | Zakat settings are removed with their account by a DB foreign-key cascade; `Account` is not edited. **(owner)** | Keeps changes outside the feature small. |
 | T3 | Only active accounts count. Disabled, draft and pending-deletion accounts are left out; accounts excluded from reports are included. **(build)** | Spec §4.9. |
 | T4 | Balances are read in the account's own currency only (`balances.currency = accounts.currency`). **(build)** | `balances` is unique on (account, date, currency); other currencies would double count. |

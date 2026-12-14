@@ -2,6 +2,7 @@
 en:
   models:
     category:
+      protected_zakat: "Categories with Zakat payments are protected. Review their transactions before deleting or merging categories."
       uncategorized: Uncategorized
       other_investments: Other Investments
       investment_contributions: Investment Contributions

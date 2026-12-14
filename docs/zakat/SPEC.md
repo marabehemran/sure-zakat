@@ -166,8 +166,8 @@ For `gold` and `silver`, the same lot walk applies (DECISIONS.md T16), on the mo
 - **Debts:** if `deduct_debts?` is false, liabilities are listed and marked "not deducted ({madhhab})". If true, the madhhab file says how they are deducted.
 
 ### 6.6 Paid zakat
-- Add a default category **"Zakat"** (expense). Find it per family (by name), and create it on first visit if it is missing. Seeds and `Category.default_categories` include it.
-- Paid = Σ of transactions in the "Zakat" category, from `finance_accounts`, dated from the start of the earliest hawl still owed or running to today, converted to the family currency on their dates.
+- Resolve the family default by `categories.zakat_role = primary`. Initialize it during category bootstrap or a successful settings save. Page reads do not create categories.
+- Paid = Σ of settled, non-excluded transactions in the family’s primary, legacy and unresolved Zakat categories, from `finance_accounts`, dated from the start of the earliest hawl still owed or running to today, converted to the family currency on their dates.
 - **Remaining** = max(due now − paid, 0). Overpayment is shown as "advance credit".
 
 ### 6.7 Hijri dates
@@ -344,4 +344,4 @@ These are recorded in `docs/zakat.md` ("Decisions made during the build"). They 
 - Gold without a weight (or without a karat) uses its balance, converted to grams at today's price for the nisab check, and the page asks for the weight.
 - Money collected from an insolvent debtor is found from drops in the receivable's balance over the window.
 - Payments count from the start of the earliest hawl still owed or running.
-- The "Zakat" category is found by its name and created on the first visit if missing.
+- All three roles count new assignments. Only the migration assigns unresolved to ambiguous old matches. Names never identify payments at runtime. See [upgrade and UUID reconciliation](../zakat.md#payment-category-identity-and-upgrades).

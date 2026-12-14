@@ -3,6 +3,7 @@
 class Zakat::Payments
   def initialize(user:, window:, converter:)
     @converter = converter
+    # Include pre-migration payments awaiting review without creating a default.
     category_ids = user.family.categories.zakat.select(:id)
     @entries = Entry.excluding_pending
       .where(account_id: user.finance_accounts.select(:id), entryable_type: "Transaction", excluded: false)

@@ -295,11 +295,37 @@ class CategoryTest < ActiveSupport::TestCase
     zakat = family.categories.zakat.sole
     assert_equal "Zakat", zakat.name
     assert_equal "hand-coins", zakat.lucide_icon
+    assert_equal "primary", zakat.zakat_role
+    zakat.update!(name: "Renamed default")
+    family.categories.bootstrap!
+    assert_equal [ zakat ], family.categories.zakat.to_a
+    assert_not family.categories.exists?(name: "Zakat")
   end
 
-  test "zakat scope matches only the Zakat category" do
-    zakat = @family.categories.create!(name: "Zakat", color: "#0f766e")
+  test "an ordinary same-name category remains separate when initializing a primary" do
+    ordinary = @family.categories.create!(name: "Zakat", color: "#0f766e")
+    assert_empty @family.categories.zakat
 
-    assert_equal [ zakat ], @family.categories.zakat.to_a
+    primary = Category.find_or_create_zakat!(@family)
+    assert_equal "primary", primary.zakat_role
+    assert_equal "Zakat (2)", primary.name
+    assert_equal primary, Category.find_or_create_zakat!(@family)
+    assert_equal "Zakat", ordinary.reload.name
+    assert_nil ordinary.zakat_role
+    assert_equal [ primary ], @family.categories.zakat.to_a
+  end
+
+  test "database enforces one primary per family" do
+    Category.find_or_create_zakat!(@family)
+    assert_equal "primary", Category.find_or_create_zakat!(families(:empty)).zakat_role
+    assert_raises(ActiveRecord::RecordNotUnique) do
+      Category.transaction(requires_new: true) { categories(:income).update_column(:zakat_role, "primary") }
+    end
+  end
+
+  test "database rejects unknown Zakat roles" do
+    assert_raises(ActiveRecord::StatementInvalid) do
+      Category.transaction(requires_new: true) { categories(:income).update_column(:zakat_role, "unknown") }
+    end
   end
 end

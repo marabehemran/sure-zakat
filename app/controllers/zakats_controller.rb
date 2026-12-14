@@ -1,7 +1,6 @@
 class ZakatsController < ApplicationController
   def show
     @profile = Current.user.zakat_profile || ZakatProfile.new(user: Current.user)
-    Category.find_or_create_zakat!(Current.family)
     calculator = Zakat::Calculator.new(user: Current.user, profile: @profile)
     @prices = calculator.prices
     @result = calculator.result
@@ -14,6 +13,7 @@ class ZakatsController < ApplicationController
     profile = Current.user.zakat_profile || ZakatProfile.new(user: Current.user)
 
     if profile.update(profile_params)
+      Category.find_or_create_zakat!(Current.family)
       redirect_to zakat_path, notice: t(".saved")
     else
       redirect_to zakat_path, alert: profile.errors.full_messages.to_sentence

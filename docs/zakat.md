@@ -214,8 +214,107 @@ Decisions made during the build:
 - Money collected from an insolvent debtor is found from drops in the
   receivable's balance over the window.
 - Payments count from the start of the earliest hawl still owed or running.
-- The "Zakat" category is found by its name and created on the first visit if
-  missing.
+- Payments follow the family's category IDs. Renaming a confirmed category
+  or changing the interface language keeps its payments. The Zakat page
+  only reads categories. Initialize defaults or save Zakat settings to
+  create a missing primary category.
+
+## Payment category identity and upgrades
+
+Recognition uses only the category role within the user's family. A null
+role is ordinary, even if the name is identical to the translated default.
+
+| Role | Meaning |
+|---|---|
+| `primary` | The automatic default, at most one per family |
+| `legacy` | An additional confirmed payment category |
+| `unresolved` | Transitional recognition of a pre-upgrade match pending review |
+
+**All three roles count both past and newly assigned transactions**, including
+signed refunds, subject to settlement, visibility and date rules. Confirm
+unresolved categories promptly. A name change never grants or removes a role.
+General category editing cannot set roles. Initialization checks under a
+family lock. If the translated name is taken, it creates a separate primary
+using the first free numbered variant, for example `Zakat (2)`. It never
+claims the existing category.
+
+The migration preserves UUIDs and transaction links. At the time of the
+upgrade all supported translations resolved to the exact label `Zakat`.
+Only the migration matches that label. A matching root with the original
+color and icon becomes primary. Other matches become unresolved. Review
+custom copies of the default because the fingerprint cannot prove intent.
+Rows already renamed to another label stay ordinary until confirmed by UUID.
+Check them before initializing an older family with no primary.
+
+### Reconcile an existing family by confirmed UUIDs
+
+Use a backup and a maintenance window. In an authorized Rails console,
+select the family by its confirmed UUID. Inspect the category UUIDs, names,
+roles and linked transactions with the owner. Review both the renamed
+original and any replacement, including refunds. A matching name, amount
+or icon alone is insufficient. Stop on mixed-purpose categories or
+unverified IDs. Roles apply to every transaction in the category.
+
+```ruby
+family = Family.find("CONFIRMED_FAMILY_UUID")
+family.categories.order(:created_at).pluck(:id, :name, :zakat_role)
+family.categories.zakat.pluck(:id)
+family.transactions.where(category_id: family.categories.select(:id)).group(:category_id).count
+```
+
+For a renamed original and a replacement, confirm both UUIDs. Put the
+original in `primary_id` and the replacement in `legacy_ids` if both are
+payment categories, even if the replacement is currently empty. The code
+demotes the replacement before promoting the original to respect uniqueness.
+List every other confirmed payment category in `legacy_ids` too.
+
+Only put **explicitly reviewed unresolved false positives** in
+`ordinary_ids`. This stops counting all their past and future entries.
+Leave the list empty otherwise. To resolve an unresolved row as the default
+or an additional payment category, use its UUID in `primary_id` or
+`legacy_ids` respectively. Use `primary_id = nil` if no primary is needed
+and none is being retained. The review must account for every currently
+recognized category. Do not merge, delete or reassign transactions.
+
+```ruby
+primary_id = "CONFIRMED_ORIGINAL_UUID"
+legacy_ids = ["CONFIRMED_REPLACEMENT_UUID"]
+ordinary_ids = []
+family.with_lock do
+  selected = [primary_id, *legacy_ids, *ordinary_ids].compact
+  raise "Empty review" if selected.empty?
+  raise "Repeated UUID" unless selected.uniq == selected
+  rows = family.categories.lock.find(selected).index_by(&:id)
+  raise "Missing recognized categories" if (family.categories.zakat.pluck(:id) - selected).any?
+  ordinary_ids.each do |id|
+    row = rows.fetch(id)
+    raise "Expected an unresolved category" unless row.zakat_role == "unresolved"
+    row.update!(zakat_role: nil)
+  end
+  legacy_ids.each { |id| rows.fetch(id).update!(zakat_role: "legacy") }
+  rows.fetch(primary_id).update!(zakat_role: "primary") if primary_id
+end
+```
+
+Verify the primary ID, all recognized IDs and the family's transaction
+links again. Reopen the page and compare gross, paid, remaining and monthly
+payments with the confirmed ledger. Reconciliation changes roles only.
+
+### Lifecycle and rollback
+
+Deleting a recognized category with transactions or merging across the
+payment boundary is blocked. A legacy source may be consolidated into
+the same family's primary by an explicit merge. Deleting an empty last
+role leaves ordinary categories untouched. Bulk deletion is atomic.
+If a protected category prevents deletion, all categories and assignments
+remain unchanged. Family deletion still uses the normal dependent cleanup. The investment contribution duplicate
+cleanup excludes categories carrying Zakat roles.
+
+Before rollback, export family UUID, category UUID and role for every
+marked category. Rolling back removes the index, constraint and column,
+leaving category and transaction IDs intact. Older code resumes name-based
+recognition and can omit renamed payments. Restore the reviewed assignments
+after reapplying the migration.
 
 ## Limits and what is not supported
 

@@ -43,7 +43,7 @@ class Zakat::CalculatorSyncTest < ActiveSupport::TestCase
   # Spec test 17, through real entries and a sync
   test "paying with the Zakat category lowers the remaining amount" do
     create_transaction(account: @account, amount: -2000, date: 390.days.ago.to_date, name: "Old salary")
-    zakat = @family.categories.create!(name: "Zakat", color: "#0f766e", lucide_icon: "hand-coins")
+    zakat = Category.find_or_create_zakat!(@family)
     create_transaction(account: @account, amount: 100, date: 2.days.ago.to_date, category: zakat, name: "Zakat")
     sync(@account)
 

@@ -57,6 +57,8 @@ class Assistant::Function::DeleteCategory < Assistant::Function
     message = "Category '#{name}' deleted."
     message += " Its transactions were moved to '#{replacement.reload.name_with_parent}'." if replacement
     { success: true, id: category.id, replacement_id: replacement&.id, message: message }
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotDestroyed => exception
+    error("invalid_replacement", exception.record.errors.full_messages.to_sentence)
   end
 
   private
