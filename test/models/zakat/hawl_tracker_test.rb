@@ -118,7 +118,7 @@ class Zakat::HawlTrackerTest < ActiveSupport::TestCase
 
     first_due = Zakat::HijriDate.anniversary(@dates[100])
     assert_equal [ 2000 ], outcome.completed.map(&:amount)
-    assert_equal [ first_due + 1, @dates[790] ], outcome.lots.map(&:start_date)
+    assert_equal [ first_due, @dates[790] ], outcome.lots.map(&:start_date)
   end
 
   test "money spent after its due date stays owed" do
@@ -143,7 +143,7 @@ class Zakat::HawlTrackerTest < ActiveSupport::TestCase
     outcome = track(values: [ 2000 ] * 800, flows: [ 0 ] * 800)
 
     first_due = Zakat::HijriDate.anniversary(@dates.first)
-    assert_equal [ first_due, Zakat::HijriDate.anniversary(first_due + 1) ], outcome.completed.map(&:due_date)
+    assert_equal [ first_due, Zakat::HijriDate.shift_years(@dates.first, 2) ], outcome.completed.map(&:due_date)
     assert_equal [ 2000, 2000 ], outcome.completed.map(&:amount)
   end
 
@@ -166,7 +166,7 @@ class Zakat::HawlTrackerTest < ActiveSupport::TestCase
     assert_equal [ 1200 ], outcome.completed.map(&:amount)
   end
 
-  test "trade: below nisab on the due date is not due and a new hawl starts the next day" do
+  test "trade: below nisab on the due date is not due and renewal stays on the anniversary" do
     start = @dates[200]
     due_date = Zakat::HijriDate.anniversary(start)
     values = [ 0 ] * 200 + [ 1500 ] * 600
@@ -174,7 +174,7 @@ class Zakat::HawlTrackerTest < ActiveSupport::TestCase
     outcome = track(values: values, rule: :end_of_hawl)
 
     assert_equal :in_hawl, outcome.status
-    assert_equal due_date + 1, outcome.hawl_start
+    assert_equal due_date, outcome.hawl_start
   end
 
   test "trade: stock sold after its due date stays due" do
@@ -196,7 +196,59 @@ class Zakat::HawlTrackerTest < ActiveSupport::TestCase
     assert_equal :price_missing, Zakat::HawlTracker.new(dates: @dates, values: [ 1 ] * 800, nisab: nil, rule: :every_day).outcome.status
   end
 
+  test "daily renewal preserves each Hijri anniversary and cumulative due" do
+    assert_renewals(:every_day)
+  end
+
+  test "trade renewal preserves each Hijri anniversary and cumulative due" do
+    assert_renewals(:end_of_hawl)
+  end
+
+  test "independent money retains its own Jumada al-Akhirah anniversary across renewals" do
+    start = Zakat::HijriDate.new(1446, 1, 1).to_date
+    acquired = Zakat::HijriDate.new(1446, 6, 11).to_date
+    expected = [ 1447, 1448, 1449 ].map { |year| Zakat::HijriDate.new(year, 6, 11).to_date }
+    @dates = (start..expected.last).to_a
+    values = @dates.map { |date| date < acquired ? 2000 : 5000 }
+    flows = @dates.map { |date| date == acquired ? 3000 : 0 }
+    completed = track(values: values, flows: flows).completed
+
+    assert_equal expected, completed.select { |lot| lot.amount == 3000 }.map(&:due_date)
+    original = [ 1447, 1448, 1449 ].map { |year| Zakat::HijriDate.new(year, 1, 1).to_date }
+    assert_equal original, completed.select { |lot| lot.amount == 2000 }.map(&:due_date)
+  end
+
+  test "both rules restore day 30 after two shorter Dhu al-Hijjah months" do
+    start = Zakat::HijriDate.new(1442, 12, 30).to_date
+    expected = [ [ 1443, 29 ], [ 1444, 29 ], [ 1445, 30 ] ].map do |year, day|
+      Zakat::HijriDate.new(year, 12, day).to_date
+    end
+    @dates = (start..expected.last).to_a
+    %i[every_day end_of_hawl].each do |rule|
+      outcome = track(values: [ 2000 ] * @dates.size, rule: rule)
+      assert_equal expected, outcome.completed.map(&:due_date)
+      assert_equal expected.last, outcome.lots.sole.start_date
+    end
+  end
+
   private
+    def assert_renewals(rule)
+      start = Zakat::HijriDate.new(1444, 1, 1).to_date
+      anniversaries = [ 1445, 1446, 1447 ].map { |year| Zakat::HijriDate.new(year, 1, 1).to_date }
+      totals = anniversaries.map do |date|
+        @dates = (start..date).to_a
+        outcome = track(values: [ 10_000 ] * @dates.size, rule: rule)
+        outcome.completed.sum(&:amount) * BigDecimal("0.025")
+      end
+      assert_equal [ 250, 500, 750 ], totals
+      2.times do
+        outcome = track(values: [ 10_000 ] * @dates.size, rule: rule)
+        assert_equal anniversaries, outcome.completed.map(&:due_date)
+        assert_equal [ start, *anniversaries.first(2) ], outcome.completed.map(&:start_date)
+        assert_equal anniversaries.last, outcome.lots.sole.start_date
+      end
+    end
+
     def track(values:, flows: nil, rule: :every_day, hawl_start_date: nil)
       Zakat::HawlTracker.new(dates: @dates, values: values, flows: flows, nisab: NISAB, rule: rule, hawl_start_date: hawl_start_date).outcome
     end

@@ -135,7 +135,8 @@ Depends on `nisab_rule(category)`:
   - If the user's `hawl_start_date` is set and no break followed it, use it.
   - If a break followed it, emit the alert: "hawl broke on X; new start Y".
 - `:end_of_hawl`: the first day `W > 0` after the last day with `W = 0`. No mid-year break.
-- Due date = Hijri anniversary of the hawl start (§6.7).
+- Due date = Hijri anniversary of the hawl start (§6.7). For continuous eligibility, each anniversary closes one year and starts the next on that same date. Compute anniversary N by shifting the original start by N Hijri years. Each independent lot has its own anchor. A genuine interruption clears it.
+- The tabular calendar clips a missing day to month end for that year only. For example, 30 Dhu al-Hijjah 1442 renews on day 29 in 1443 and 1444, then day 30 in 1445. This is a technical calendar convention. No universal religious ruling is implied.
 
 ### 6.4 Lots (new money gets its own hawl), when `lots?` is true
 For categories with `nisab_rule == :every_day`, walk the days from the hawl start to today:

@@ -76,7 +76,7 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
     balance(account, 50, 13_000)
 
     lots = result.category(:cash).lots
-    assert_equal [ Zakat::HijriDate.anniversary(@today - 500) + 1, @today - 100 ], lots.map(&:start_date)
+    assert_equal [ Zakat::HijriDate.anniversary(@today - 500), @today - 100 ], lots.map(&:start_date)
     assert_equal [ 10_000, 3000 ], lots.map(&:amount)
     assert_equal Zakat::HijriDate.anniversary(@today - 100), lots.last.due_date
     assert_equal 250, result.due
@@ -417,6 +417,21 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
     sync.update_column(:status, "completed")
     Sync.create!(syncable: @family)
     assert Zakat::Calculator.new(user: @user, profile: @profile).balances_updating?
+  end
+
+  test "both schools recognize the second cash anniversary on its original Hijri day" do
+    @today = Zakat::HijriDate.new(1446, 1, 1).to_date
+    start = Zakat::HijriDate.new(1444, 1, 1).to_date
+    cash(10_000, since: (@today - start).to_i)
+
+    %w[shafii hanbali].each do |school|
+      @profile.update!(madhhab: school)
+      assessment = result
+      category = assessment.category(school == "hanbali" ? :combined : :cash)
+      assert_equal [ Zakat::HijriDate.new(1445, 1, 1).to_date, @today ], category.completed.map(&:due_date)
+      assert_equal 500, assessment.due
+      assert_equal 500, assessment.remaining
+    end
   end
 
   private
