@@ -36,7 +36,7 @@ Our hackathon team built the Zakat feature in Sure (baseline [`7b2516c9e`](https
 | What was weak | What I changed | Why it matters |
 |---|---|---|
 | A missing metal price looked like "no zakat". | Zero and "unavailable" are separate. Prices can update automatically (Metals.Dev). ([`6fdb38f79`](https://github.com/marabehemran/sure-zakat/commit/6fdb38f796d9c2e7793b080373934aa9d73ad2f8)) | Missing input never reads as "nothing owed". |
-| A missing exchange rate counted as zero and could hide zakat already owed. | Known obligations stay visible; the warning names the currency and dates. ([`d78748e1d`](https://github.com/marabehemran/sure-zakat/commit/d78748e1d53326b091e51fb4333df29faa2d68e9)) | Foreign accounts cannot hide a debt. |
+| A missing exchange rate counted as zero and could hide zakat already owed. | A missing rate is unknown, never zero; other categories still show a subtotal; the warning names the currency and dates. ([`d78748e1d`](https://github.com/marabehemran/sure-zakat/commit/d78748e1d53326b091e51fb4333df29faa2d68e9)) | Foreign accounts cannot hide a debt. |
 | Each renewal moved the zakat date one day later. | Renewals keep the original Hijri anniversary. ([`0b5855c51`](https://github.com/marabehemran/sure-zakat/commit/0b5855c5156be9f55bb4d28385db3af281ca7692)) | Due dates stay right every year. |
 | A pending payment already reduced the remaining zakat. | Only settled payments count. ([`280c1d822`](https://github.com/marabehemran/sure-zakat/commit/280c1d822723b1be1a7b8ee328907a90144c3d58)) | "Remaining" is not lowered too early. |
 | Renaming the Zakat category made payments disappear. | Payments follow a category role, not its name. ([`c4bcc1d39`](https://github.com/marabehemran/sure-zakat/commit/c4bcc1d39fb4c809f7c6a38e4a99922e2354ef65)) | Payment history survives renames. |
@@ -44,6 +44,7 @@ Our hackathon team built the Zakat feature in Sure (baseline [`7b2516c9e`](https
 | In automatic price mode the page opened with metal prices; the totals gave no plain answer. | The page answers: how much do I owe, why, and what do I do next. ([`e2de2c2a7`](https://github.com/marabehemran/sure-zakat/commit/e2de2c2a7050a96a224fcdf5f92d8ad6ac9984db)) | The result is clear without reading every table. |
 | A correction to a debt owed to you was shown as money collected; phones had no link to Zakat. | The alert only reports the drop; the user menu links to Zakat. ([`551c65946`](https://github.com/marabehemran/sure-zakat/commit/551c65946046dec08c48f4ed719df240b598a38d)) | No unproven claims; works on phones. |
 | For Shafi'i, cash and trade goods had separate nisab checks with no source. | They complete each other's nisab, with sources. ([`c3d4cba54`](https://github.com/marabehemran/sure-zakat/commit/c3d4cba5451166ea5f958a5a16e257e8b389c1f6)) | A sourced rule; a common case is no longer missed. |
+| A rate gap hid the years already completed before it. For Hanbali, gold or silver from outside was added to older money's hawl. | Years completed before a gap stay as a subtotal, never as the total. New weighed metal from outside starts its own hawl. (this commit: `fix(zakat): keep known obligations through gaps…`) | Owed years stay visible; metal is due on its own date. |
 
 ### How it fits in Sure
 
@@ -68,6 +69,7 @@ flowchart LR
 - Current metal prices apply to past years.
 - Only the last 3 Hijri years are checked.
 - Money is tracked per category, so unrelated same-day money between accounts can cancel out.
+- Hanbali: gold or silver that arrives on the same day as an unrelated net cash outflow is read as bought with that cash. If its account balance differs from its weighed value, the difference is added to the older money instead of starting its own hawl.
 - Some rulings still need a scholar's confirmation ([limits](docs/zakat.md#limits-and-what-is-not-supported)).
 - I also explored a dated gold and silver ownership ledger, but my tests found open attribution errors, so I left it out of this submission.
 

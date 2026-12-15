@@ -214,17 +214,19 @@ class Zakat::Calculator
     # without a weight or a price, is worth its balance.
     def value_series(account)
       @value_series ||= {}
-      @value_series[account.id] ||= begin
+      @value_series[account.id] ||= if weighed_metal?(account)
         metal = ruling(account).category
-        grams = METALS.include?(metal) ? madhhab.pure_grams(account, settings[account.id]) : nil
-        price = grams && price_per_gram(metal)
-
-        if grams && prices.price_per_gram(metal)
-          native_series[account.id][:values].map { |value| value.positive? ? (price && grams * price) : 0.to_d }
-        else
-          money_series(account)[:values]
-        end
+        grams = madhhab.pure_grams(account, settings[account.id])
+        price = price_per_gram(metal)
+        native_series[account.id][:values].map { |value| value.positive? ? (price && grams * price) : 0.to_d }
+      else
+        money_series(account)[:values]
       end
+    end
+
+    def weighed_metal?(account)
+      metal = ruling(account).category
+      METALS.include?(metal) && !madhhab.pure_grams(account, settings[account.id]).nil? && !prices.price_per_gram(metal).nil?
     end
 
     def sum_series(series)
@@ -378,8 +380,13 @@ class Zakat::Calculator
         hawl_start: outcome.hawl_start, due_date: outcome.due_date, broke_on: outcome.broke_on,
         lots: outcome.lots, completed: outcome.completed,
         start_unknown: outcome.start_unknown, due_date_estimated: outcome.due_date_estimated,
-        due: outcome.status.in?([ :price_missing, :fx_missing ]) ? nil : madhhab.rate * outcome.completed.sum(0.to_d, &:amount)
+        due: outcome.status.in?([ :price_missing, :fx_missing ]) ? nil : zakat_on(outcome.completed),
+        known_due: (zakat_on(outcome.completed) if outcome.status == :fx_missing && outcome.completed.any?)
       )
+    end
+
+    def zakat_on(lots)
+      madhhab.rate * lots.sum(0.to_d, &:amount)
     end
 
     # --- Combined nisab (Hanbali, hanbali.md §4) ----------------------------
@@ -415,13 +422,15 @@ class Zakat::Calculator
       end
 
       values = pooled_values
-      flows = sum_series(members.map { |account| money_series(account)[:flows] }) if madhhab.lots?
+      flows = pooled_flows(members) if madhhab.lots?
       outcome = Zakat::HawlTracker.new(
         dates: dates, values: values, nisab_values: parts, nisab: 1, flows: flows,
         rule: :every_day, hawl_start_date: profile.hawl_start_date
       ).outcome
 
       check_coverage(outcome, members)
+      # Hawls completed before a gap are kept, but only those whose debts are
+      # known on their due date.
       completed = outcome.completed.map { |lot| after_debts(lot, values, parts) }
       status = combined_status(outcome, completed)
       Zakat::Result::Category.new(
@@ -431,8 +440,39 @@ class Zakat::Calculator
         status: status, hawl_start: outcome.hawl_start, due_date: outcome.due_date, broke_on: outcome.broke_on,
         lots: outcome.lots, completed: completed.compact,
         start_unknown: outcome.start_unknown, due_date_estimated: outcome.due_date_estimated,
-        due: status == :fx_missing ? nil : madhhab.rate * completed.sum(0.to_d, &:amount)
+        due: status == :fx_missing ? nil : zakat_on(completed),
+        known_due: (zakat_on(completed.compact) if status == :fx_missing && completed.compact.any?)
       )
+    end
+
+    # The pool's daily flows. The balance of weighed gold or silver is only a
+    # book value, so on the day such an account goes from zero to positive:
+    # - if cash, trade and shares have no net outflow that day, the metal came
+    #   from outside and its flow is its weighed value (a new lot with its own
+    #   hawl);
+    # - otherwise it is read as bought with that money: the book flow is kept,
+    #   and the difference from its value is a market move on the lots that
+    #   paid for it (D-45).
+    # This is an assumption, like the same-day netting of other flows: metal
+    # from outside on the same day as an unrelated outflow is read as a
+    # purchase. An amount needed for the choice that is unknown leaves the
+    # day's flow unknown.
+    def pooled_flows(members)
+      money = members.reject { |account| METALS.include?(ruling(account).category) }
+      money_flow = sum_series(money.map { |account| money_series(account)[:flows] })
+
+      sum_series(members.map do |account|
+        book = money_series(account)[:flows]
+        next book unless weighed_metal?(account)
+
+        balances = native_series[account.id][:values]
+        book.each_with_index.map do |flow, index|
+          next flow unless index.positive? && !balances[index - 1].positive? && balances[index].positive?
+          next nil if money_flow[index].nil?
+
+          money_flow[index].negative? ? flow : value_series(account)[index]
+        end
+      end)
     end
 
     def combined_status(outcome, completed)

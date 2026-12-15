@@ -16,6 +16,8 @@ class Zakat::HawlTracker
   # the wealth was already there on the first day of the window and nothing
   # says when its hawl began, so the dates shown are estimates.
   # `due_date_estimated` is narrower: `due_date` itself belongs to such a lot.
+  # A `:fx_missing` outcome keeps only the hawls completed strictly before
+  # `missing_index`: they do not depend on the unknown day, so they stay owed.
   Outcome = Data.define(:status, :hawl_start, :due_date, :broke_on, :lots, :completed, :missing_index, :start_unknown,
                         :due_date_estimated) do
     def initialize(status:, hawl_start: nil, due_date: nil, broke_on: nil, lots: [], completed: [], missing_index: nil,
@@ -76,7 +78,7 @@ class Zakat::HawlTracker
       dates.each_with_index do |date, index|
         next if hawl_start_date && date < hawl_start_date
 
-        return missing(index) if nisab_values[index].nil? || values[index].nil?
+        return missing(index, completed, start_unknown) if nisab_values[index].nil? || values[index].nil?
 
         if nisab_values[index] < nisab
           broke_on = date if lots
@@ -86,7 +88,7 @@ class Zakat::HawlTracker
         end
 
         if lots
-          return missing(index) if flows && flows[index].nil?
+          return missing(index, completed, start_unknown) if flows && flows[index].nil?
 
           apply_flow(lots, flows ? flows[index] : 0.to_d, date)
           spread_market_move(lots, values[index] - lots.sum { |lot| lot[:amount] }, date)
@@ -139,7 +141,7 @@ class Zakat::HawlTracker
         hawl ||= new_hawl(date).merge(start_unknown: index.zero?)
         next unless hawl[:due] == date
 
-        return missing(index) if values[index].nil? || nisab_values[index].nil?
+        return missing(index, completed, start_unknown) if values[index].nil? || nisab_values[index].nil?
 
         if nisab_values[index] >= nisab
           completed << Zakat::Lot.new(start_date: hawl[:start], amount: values[index], due_date: date)
@@ -168,8 +170,9 @@ class Zakat::HawlTracker
       end
     end
 
-    def missing(index)
-      Outcome.new(status: :fx_missing, missing_index: index)
+    def missing(index, completed, start_unknown)
+      known = completed.select { |lot| lot.due_date < dates[index] }
+      Outcome.new(status: :fx_missing, missing_index: index, completed: known, start_unknown: start_unknown && known.any?)
     end
 
     def status(completed, otherwise)

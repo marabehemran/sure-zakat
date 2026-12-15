@@ -172,16 +172,21 @@ class Zakat::HistoricalFxTest < ActiveSupport::TestCase
     assert_equal 1000, result.early_payment
   end
 
-  test "foreign weighed gold needs no account conversion until its flow affects pooled lots" do
-    holding(20_000, currency: "ILS", days: 500)
+  test "foreign weighed gold needs no account conversion unless its book flow is read as a purchase" do
+    cash = holding(20_000, currency: "ILS", days: 500)
     gold = holding(1, type: OtherAsset, subtype: "gold_savings")
     @profile.account_settings.create!(account: gold, weight_grams: 100, karat: 24)
     assert_equal 750, calculate.due
     @profile.update!(madhhab: "hanbali")
+    independent = calculate
+    assert_equal 750, independent.due, "no cash left that day: the gold is a new lot at its weighed value"
+    assert_empty independent.alerts
+
+    Balance.create!(account: cash, currency: "ILS", date: @today - 400, balance: 15_000, start_cash_balance: 15_000)
     result = calculate
     assert_nil result.due
     assert_equal :flow, result.alerts.first.params[:purpose]
-    assert_equal 750, result.early_payment
+    assert_equal 625, result.early_payment
   end
 
   test "payments outside settlement affect only their own month" do

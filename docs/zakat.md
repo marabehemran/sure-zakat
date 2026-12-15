@@ -123,7 +123,11 @@ sync runs, a banner says the figures may change.
 4. **Hawl** (`Zakat::HawlTracker`). The points below are the Shafi'i rules.
    Hanbali pools all zakatable money into one hawl, checks the combined nisab
    every day (trade goods included) and deducts debts on the due date
-   ([`hanbali.md`](zakat/madhhabs/hanbali.md) §4).
+   ([`hanbali.md`](zakat/madhhabs/hanbali.md) §4). In the pool, weighed gold or
+   silver that appears on a day when cash, trade goods and shares have no net
+   outflow came from outside: it starts its own hawl at its weighed value. On
+   a day with a net outflow it is read as bought with that money and keeps its
+   hawl (DECISIONS H11).
    - **Cash, gold, silver and shares** must stay at or above nisab every day.
      One day below breaks the hawl. A new hawl starts on the next day at or
      above nisab.
@@ -244,9 +248,12 @@ Decisions made during the build:
   Only positive finite rates qualify. A later quote cannot fill an earlier
   gap. Same-currency amounts use 1 and zero amounts need no quote.
 - A missing required balance or flow leaves the affected hawl unresolved.
-  Independent categories can still show a subtotal (partial). If no
-  assessment is available the calculation is incomplete. A combined
-  assessment depends on the whole pool and applicable due-date debts.
+  Independent categories can still show a subtotal (partial). Years a
+  category completed before its gap are still owed: they are added to that
+  subtotal ("before payments"), but the category total stays unavailable. If
+  nothing is known the calculation is incomplete. A combined assessment
+  depends on the whole pool and keeps only the completed years whose debts
+  are known on their due date (DECISIONS T34).
 - Payments and refunds use their entry dates. Missing coverage can leave
   gross due visible while paid, credit and remaining are unavailable. A
   month outside the settlement period can have a missing payment total
@@ -385,6 +392,10 @@ after reapplying the migration.
 - All wealth held on the first day of the window is treated as one lot, with
   one start date.
 - The nisab is constant across the window, using the current prices.
+- Hanbali: gold or silver from outside that arrives on the same day as an
+  unrelated net outflow from cash, trade goods or shares is read as bought
+  with that money. If its account balance differs from its weighed value, the
+  difference is added to the older money instead of starting its own hawl.
 - Goods bought with cash that had already reached the nisab should continue
   that cash's hawl (https://dorar.net/feqhia/2180). The app starts a new hawl
   for the goods, so their first due date can be later than it should be.

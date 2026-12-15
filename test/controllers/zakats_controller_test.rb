@@ -21,6 +21,21 @@ class ZakatsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#zakat_remaining", text: "$250.00"
   end
 
+  test "a later rate gap shows the known completed hawls as a subtotal, never as the total" do
+    @account.balances.first.update!(date: 800.days.ago.to_date)
+    euro = @user.family.accounts.create!(owner: @user, name: "Euro savings", balance: 0, currency: "EUR",
+                                         accountable: Depository.new(subtype: "savings"))
+    Balance.create!(account: euro, date: 10.days.ago.to_date, currency: "EUR", balance: 1000, start_cash_balance: 1000)
+
+    get zakat_path
+
+    assert_response :success
+    assert_select "#zakat_alerts", text: /Some Zakat figures are unavailable/
+    assert_select "#zakat_alerts p", text: "Subtotal due for calculated categories only, before payments: $500.00"
+    assert_select "#zakat_due", count: 0
+    assert_select "#zakat_remaining", count: 0
+  end
+
   test "reading Zakat does not initialize categories" do
     assert_no_difference -> { @user.family.categories.count } do
       get zakat_path
@@ -255,6 +270,17 @@ class ZakatsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#zakat_liabilities", text: /Deducted \(Hanbali\)/
     assert_select "#zakat_rules", text: /Rules \(Hanbali\)/
     assert_select "select[name='zakat_profile[nisab_basis]'] option[value='lowest']"
+  end
+
+  test "the Hanbali limits say how new weighed gold and silver are read" do
+    limit = /treated as bought with that money/
+
+    get zakat_path
+    assert_select "#zakat_rules", text: limit, count: 0
+
+    @profile.update!(madhhab: "hanbali")
+    get zakat_path
+    assert_select "#zakat_rules li", text: limit
   end
 
   test "the Shafi'i settings do not offer the lowest basis" do

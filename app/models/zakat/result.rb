@@ -4,21 +4,33 @@ Zakat::Result = Data.define(
   :status, :currency, :today, :due, :paid, :remaining, :advance_credit, :early_payment,
   :money_nisab, :debts, :categories, :line_items, :liabilities, :alerts, :monthly
 ) do
-  # Combined shares are explanatory rows, not independent assessments.
+  # Combined shares are explanatory rows, not independent assessments. A
+  # result is partial when some amount is known: a category that could be
+  # calculated, or hawls an unavailable category completed before its gap.
   def self.status_for(categories)
-    assessments = categories.reject { |category| category.status == :combined }
+    assessments = assessments(categories)
     return :no_eligible_accounts if assessments.empty?
     return :complete if assessments.none?(&:unavailable?)
 
-    assessments.all?(&:unavailable?) ? :incomplete : :partial
+    known = assessments.any? { |category| !category.unavailable? || category.known_due&.positive? }
+    known ? :partial : :incomplete
+  end
+
+  def self.assessments(categories)
+    categories.reject { |category| category.status == :combined }
   end
 
   def complete?
     status == :complete
   end
 
+  # What is known while the total is not: the calculated categories plus the
+  # known part of the others. Shown as a subtotal before payments, never as
+  # the total.
   def partial_due
-    categories.filter_map(&:due).sum(0.to_d) if status == :partial && due.nil?
+    return unless status == :partial && due.nil?
+
+    self.class.assessments(categories).filter_map { |category| category.due || category.known_due }.sum(0.to_d)
   end
 
   def category(key)
@@ -78,15 +90,18 @@ class Zakat::Result
   # `nisab_wealth` is what today's nisab check compares: `wealth_today` plus
   # the categories in `nisab_partners` (Shafi'i cash and trade goods), or nil
   # when that is unknown. It defaults to `wealth_today`.
+  # `known_due` is set only when the category is unavailable but completed
+  # hawls before the gap: zakat on those hawls (`completed`), while `due`, the
+  # category total, stays nil.
   Category = Data.define(
     :key, :unit, :nisab, :nisab_rule, :wealth_today, :value_today, :status,
     :hawl_start, :due_date, :broke_on, :lots, :completed, :due, :start_unknown, :due_date_estimated,
-    :nisab_wealth, :nisab_partners
+    :nisab_wealth, :nisab_partners, :known_due
   ) do
-    def initialize(start_unknown: false, due_date_estimated: false, nisab_partners: [], **attributes)
+    def initialize(start_unknown: false, due_date_estimated: false, nisab_partners: [], known_due: nil, **attributes)
       attributes[:nisab_wealth] = attributes[:wealth_today] unless attributes.key?(:nisab_wealth)
       super(start_unknown: start_unknown, due_date_estimated: due_date_estimated,
-            nisab_partners: nisab_partners.freeze, **attributes)
+            nisab_partners: nisab_partners.freeze, known_due: known_due, **attributes)
     end
 
     def due_date_hijri

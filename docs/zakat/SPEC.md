@@ -160,9 +160,16 @@ For `gold` and `silver`, the same lot walk applies (DECISIONS.md T16), on the mo
 - an account that empties takes its last value from the **newest lots first**;
 - any other change (price, FX) is a market move, spread across the open lots by size.
 
+With `pooled_lots?` (Hanbali) all zakatable money is one walk, and its flows are the accounts' balance flows, so exchanging one kind of money for another keeps its hawl. The balance of weighed gold or silver is only a book value, so on the day such an account goes from zero to positive (DECISIONS.md H11):
+- if cash, trade and shares have **no net outflow** that day, the metal came from outside: its flow is its weighed value, a new lot with its own hawl;
+- if they have a net outflow, the metal is read as bought with that money: the book flow is kept, and the difference from its weighed value is a market move on the lots that paid for it.
+
+If an amount needed for this choice is unknown, the day's flow is unknown and the result is unavailable. **Known limit:** metal from outside that arrives on the same day as an unrelated net cash outflow is read as a purchase, so when its balance differs from its weighed value the difference goes to the older lots.
+
 ### 6.5 Amounts
 - **A completed hawl stays owed.** When a lot (or an `:end_of_hawl` category) reaches its due date and is at or above nisab, zakat is fixed at `rate × value on the due date`. It stays owed even if the money is spent or the hawl breaks later. The lot then starts its next year. Each completed year is owed separately.
 - **Due now** = Σ over all completed years in the window.
+- **A gap** (a missing rate or price on a day the walk needs it) makes the category's total unavailable. The years it completed strictly before the gap do not depend on it, so they stay owed and are shown as its known part (`known_due`), never as the total (DECISIONS.md T34).
 - **Upcoming:** each open lot with its due date and an estimate (`rate × current value`).
 - **Early payment estimate** (shown as "Thinking of paying early?"; earlier drafts called it "Pay everything now") = `rate × W(today)` for every category with `W(today) ≥ N`. It is optional and never added to the remaining amount.
 - **Below nisab:** "No zakat on {category}: {N − W} short of nisab."
@@ -184,7 +191,7 @@ No new gem. It may differ by ±1 day from moon sighting, which is a documented l
 ### 6.8 Output (value objects)
 - `Zakat::Result`:
   - totals: due, paid, remaining, early-payment;
-  - `categories` (each with nisab, W today, hawl start, due date in Gregorian and Hijri, lots, status);
+  - `categories` (each with nisab, W today, hawl start, due date in Gregorian and Hijri, lots, status, and `known_due` when it is unavailable but completed years before the gap);
   - `line_items`;
   - `liabilities`;
   - `alerts`;
@@ -356,7 +363,7 @@ These are recorded in `docs/zakat.md` ("Decisions made during the build"). They 
 - Manual value updates (valuations) count as market moves, not new money.
 - Prices entered in another currency are converted at today's rate.
 - Missing FX is unknown. Skip unused flows, zero contributions and days before an applicable manual start. For trade, positive stock establishes presence even when its price in family currency is unavailable. Check monetary value on anniversaries and for today's open lot. Convert deductible liabilities on due dates and for today's estimate.
-- Derive status from independent assessments, excluding combined display rows. Missing assessments yield partial or incomplete results. A known gross with gaps in settlement, current debt or month-end data is partial. Suppress only dependent totals. Alerts identify the pair, purpose and outer bounds of affected dates, which may be nonconsecutive.
+- Derive status from independent assessments, excluding combined display rows. Missing assessments yield partial or incomplete results. An unavailable assessment keeps the years it completed before its gap as `known_due` (Hanbali: only those whose debts are known on their due date); any known amount makes the result partial, and the "subtotal, before payments" adds them. Paid, remaining, the nearest due date and the early payment estimate stay unavailable (DECISIONS.md T34). A known gross with gaps in settlement, current debt or month-end data is partial. Suppress only dependent totals. Alerts identify the pair, purpose and outer bounds of affected dates, which may be nonconsecutive.
 - No maximum rate age, triangulation or historical metal quotes are assumed. Manual metal prices use today's applicable FX throughout the window. Recalculating after a price change or historical backfill may change past dues.
 - Gold without a weight (or without a karat) uses its balance, converted to grams at today's price for the nisab check, and the page asks for the weight.
 - Drops in an insolvent receivable's balance over the window raise an alert. A drop does not prove collection, so the alert says the zakat for past years may be due if the money was received, and that nothing is due if it was a correction or write-off (DECISIONS T31).

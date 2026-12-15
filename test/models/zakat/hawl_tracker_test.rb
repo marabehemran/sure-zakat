@@ -205,6 +205,34 @@ class Zakat::HawlTrackerTest < ActiveSupport::TestCase
     assert_equal due_index, missing.missing_index
   end
 
+  test "a gap keeps the hawls completed strictly before it, and nothing after" do
+    first_due = Zakat::HijriDate.anniversary(@dates.first)
+    values = [ 2000 ] * 800
+    values[700] = nil
+    outcome = track(values: values, flows: [ 0 ] * 800)
+
+    assert_equal :fx_missing, outcome.status
+    assert_equal 700, outcome.missing_index
+    assert_equal [ first_due ], outcome.completed.map(&:due_date)
+    assert_empty outcome.lots
+    assert_nil outcome.due_date
+
+    values[@dates.index(first_due)] = nil
+    assert_empty track(values: values, flows: [ 0 ] * 800).completed, "a gap on the due date keeps nothing"
+  end
+
+  test "trade: an unvalued anniversary keeps the earlier completed hawls" do
+    first_due = Zakat::HijriDate.anniversary(@dates.first)
+    second_due = Zakat::HijriDate.anniversary(first_due)
+    values = [ 1500 ] * 800
+    values[@dates.index(second_due)] = nil
+    outcome = track(values: values, rule: :end_of_hawl)
+
+    assert_equal :fx_missing, outcome.status
+    assert_equal [ first_due ], outcome.completed.map(&:due_date)
+    assert_equal [ 1500 ], outcome.completed.map(&:amount)
+  end
+
   test "trade: no stock today means no hawl" do
     assert_equal :empty, track(values: [ 0 ] * 600 + [ 1500 ] * 199 + [ 0 ], rule: :end_of_hawl).status
   end

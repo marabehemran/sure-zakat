@@ -358,5 +358,6 @@ en:
         hanbali:
           debts_timing: Debts are checked on the due date only, and deducted from the combined wealth as a whole.
           one_price: With only one metal price entered, that price sets the cash nisab.
+          new_metal: "Gold or silver with a weight that arrives on the same day as a net outflow from your cash, trade goods or shares is treated as bought with that money. If it came from elsewhere and its account balance differs from its weighed value, the difference is added to your older money instead of starting its own hawl."
           not_supported: "Not supported yet - offsetting debts against surplus personal property first, and the small shortfall tolerated in the nisab itself."
       sources_title: Sources
