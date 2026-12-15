@@ -114,6 +114,46 @@ class Zakat::HanbaliNewMetalTest < ActiveSupport::TestCase
     end
   end
 
+  # Weighed metal leaves the pool at its weighed value, and a balance edit with
+  # the same weight is not money (DECISIONS H12).
+  METALS.each_key do |metal|
+    [ 1, 15_000 ].each do |book|
+      test "#{metal} with book #{book} given away leaves at its weighed value" do
+        cash(40_000, since: 400)
+        given = metal_account(metal, balance: book, value: 20_000, since: 100)
+        balance(given, 50, 0)
+
+        lots = result.category(:combined).lots
+        assert_equal 1000, result.due
+        assert_equal [ renewed_cash ], lots.map(&:start_date)
+        assert_equal [ 40_000 ], lots.map(&:amount)
+      end
+
+      test "#{metal} with book #{book} sold for 20,000 cash is the same wealth" do
+        checking = cash(40_000, since: 400)
+        sold = metal_account(metal, balance: book, value: 20_000, since: 400)
+        balance(sold, 60, 0)
+        balance(checking, 60, 60_000)
+
+        lots = result.category(:combined).lots
+        assert_equal 1500, result.due
+        assert_equal [ renewed_cash ], lots.map(&:start_date)
+        assert_equal [ 60_000 ], lots.map(&:amount)
+      end
+    end
+
+    test "#{metal}: a book balance edit with the same weight is not money" do
+      cash(40_000, since: 400)
+      held = metal_account(metal, balance: 1, value: 20_000, since: 100)
+      balance(held, 60, 20_001)
+
+      lots = result.category(:combined).lots
+      assert_equal 1000, result.due
+      assert_equal [ renewed_cash, @today - 100 ], lots.map(&:start_date)
+      assert_equal [ 40_000, 20_000 ], lots.map(&:amount)
+    end
+  end
+
   test "silver from outside while older gold stays held opens its own lot" do
     cash(40_000, since: 400)
     metal_account(:gold, balance: 1, value: 20_000, since: 450)

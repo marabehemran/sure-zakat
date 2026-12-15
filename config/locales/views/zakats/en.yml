@@ -133,7 +133,7 @@ en:
       below_nisab_after_debts: A hawl completed, but after deducting your debts the rest was below the nisab, so no zakat is due for it (Hanbali).
       incomplete: Zakat cannot be calculated yet
       partial: Some Zakat figures are unavailable
-      partial_due: "Subtotal due for calculated categories only, before payments: %{amount}"
+      partial_due: "Known zakat due so far, before payments: %{amount}"
       price_missing: "Enter today's %{metal} price per gram to calculate the total."
       edit_prices: Update metal prices
       hawl_broke: "%{category}: the hawl broke on %{broke_on}; the new hawl started on %{new_start}."
@@ -210,6 +210,7 @@ en:
       add_weight_for_accurate_nisab: Add the weight (and karat for gold) for an exact nisab check.
       negative_balance: Negative balance counts as zero.
       fx_missing: No exchange rate found.
+      price_missing: Enter today's gold or silver price per gram to value this weight.
     sources:
       abu_dawud_1573: Abu Dawud 1573
       al_jaziri: "al-Jaziri, al-Fiqh 'ala al-Madhahib al-Arba'a, vol. 1"

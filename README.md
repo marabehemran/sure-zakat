@@ -45,6 +45,7 @@ Our hackathon team built the Zakat feature in Sure (baseline [`7b2516c9e`](https
 | A correction to a debt owed to you showed as money collected, and phones had no Zakat link. | The alert only reports the drop, and the user menu links to Zakat. ([`551c65946`](https://github.com/marabehemran/sure-zakat/commit/551c65946046dec08c48f4ed719df240b598a38d)) | No unproven claims; works on phones. |
 | Shafi'i cash and trade goods had separate, unsourced nisab checks. | They complete each other's nisab, with sources. ([`c3d4cba54`](https://github.com/marabehemran/sure-zakat/commit/c3d4cba5451166ea5f958a5a16e257e8b389c1f6)) | A common case is no longer missed. |
 | A rate gap hid years already owed, and new Hanbali gold could join older money's hawl. | Years completed before a gap stay as a subtotal, and gold from outside gets its own hawl. ([`d86eb43e5`](https://github.com/marabehemran/sure-zakat/commit/d86eb43e572214e7677f5b0d518ac9a9b1d1d706)) | Owed years stay visible, and each asset is due on its own date. |
+| Weighed gold with no price, or leaving the Hanbali pool, was valued at its book balance. | Weighed metal needs its price, and it enters and leaves the pool at its weighed value. | A book balance never stands in for the value of a weight. |
 
 ### How it fits in Sure
 

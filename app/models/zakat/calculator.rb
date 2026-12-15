@@ -210,8 +210,9 @@ class Zakat::Calculator
     end
 
     # Money value per day. Weighed gold and silver are worth their pure grams
-    # at the price per gram entered (spec §4.7); everything else, and metal
-    # without a weight or a price, is worth its balance.
+    # at the price per gram entered (spec §4.7), and their value is unknown
+    # without that price: the balance is only a book value. Everything else,
+    # and metal without a weight, is worth its balance.
     def value_series(account)
       @value_series ||= {}
       @value_series[account.id] ||= if weighed_metal?(account)
@@ -225,8 +226,18 @@ class Zakat::Calculator
     end
 
     def weighed_metal?(account)
-      metal = ruling(account).category
-      METALS.include?(metal) && !madhhab.pure_grams(account, settings[account.id]).nil? && !prices.price_per_gram(metal).nil?
+      METALS.include?(ruling(account).category) && !madhhab.pure_grams(account, settings[account.id]).nil?
+    end
+
+    # A weighed account held in the window whose metal has no price: its value
+    # cannot be known, so its assessment needs the price (DECISIONS T35).
+    def price_needed?(account)
+      weighed_metal?(account) && prices.price_per_gram(ruling(account).category).nil? &&
+        native_series[account.id][:values].any?(&:positive?)
+    end
+
+    def unpriced_metals
+      METALS.select { |metal| members(metal).any? { |account| price_needed?(account) } }
     end
 
     def sum_series(series)
@@ -335,7 +346,7 @@ class Zakat::Calculator
     # empties takes from the newest lots; price changes are market moves.
     def metal_category(key, members)
       gram_series = members.map { |account| gram_series(account, key) }
-      if gram_series.any?(&:nil?) || (prices.price_per_gram(key) && !price_per_gram(key))
+      if gram_series.any?(&:nil?) || unpriced_metals.include?(key) || (prices.price_per_gram(key) && !price_per_gram(key))
         return price_missing_category(key, members)
       end
 
@@ -415,7 +426,7 @@ class Zakat::Calculator
     # the parts: gold g / 85 + silver g / 595 + other money / cash nisab (D-13).
     def combined_category(members)
       parts = combined_parts
-      unless parts
+      unless parts && unpriced_metals.empty?
         required = METALS.select { |metal| members(metal).any? }
         required |= basis_metals unless money_nisab
         return combined_price_missing(members, missing_price_status(required))
@@ -446,15 +457,17 @@ class Zakat::Calculator
     end
 
     # The pool's daily flows. The balance of weighed gold or silver is only a
-    # book value, so on the day such an account goes from zero to positive:
-    # - if cash, trade and shares have no net outflow that day, the metal came
-    #   from outside and its flow is its weighed value (a new lot with its own
-    #   hawl);
-    # - otherwise it is read as bought with that money: the book flow is kept,
-    #   and the difference from its value is a market move on the lots that
-    #   paid for it (D-45);
-    # - the same when another gold or silver account empties that day: metal
-    #   exchanged for metal is the same wealth.
+    # book value, so its flow follows its weighed value (DECISIONS H11, H12):
+    # - zero to positive: its weighed value, a new lot with its own hawl, when
+    #   it came from outside or when another gold or silver account empties
+    #   that day (that one leaves at its own weighed value, so an exchange is
+    #   the same wealth). If cash, trade and shares have a net outflow that
+    #   day, it is read as bought with that money: the book flow is kept, and
+    #   the difference from its value is a market move on the lots that paid
+    #   for it (D-45);
+    # - positive to zero: minus the previous day's weighed value;
+    # - any other day: none, since the weight did not change and a balance
+    #   edit is not money.
     # This is an assumption, like the same-day netting of other flows: metal
     # from outside on the same day as an unrelated outflow is read as a
     # purchase. An amount needed for the choice that is unknown leaves the
@@ -468,12 +481,12 @@ class Zakat::Calculator
         next book unless weighed_metal?(account)
 
         balances = native_series[account.id][:values]
-        book.each_with_index.map do |flow, index|
+        metal_flows(value_series(account)).each_with_index.map do |flow, index|
           next flow unless index.positive? && !balances[index - 1].positive? && balances[index].positive?
+          next flow if metals.any? { |other| other != account && emptied?(other, index) }
           next nil if money_flow[index].nil?
 
-          exchanged = money_flow[index].negative? || metals.any? { |other| other != account && emptied?(other, index) }
-          exchanged ? flow : value_series(account)[index]
+          money_flow[index].negative? ? book[index] : flow
         end
       end)
     end
@@ -600,7 +613,11 @@ class Zakat::Calculator
       fx_rate = converter.rate(account.currency, today)
       notes = ruling.notes.dup
       notes << :negative_balance if balance.negative? && account.asset?
-      notes << :fx_missing if fx_rate.nil? && account.asset? && value_series(account).last.nil?
+      if price_needed?(account)
+        notes << :price_missing
+      elsif fx_rate.nil? && account.asset? && value_series(account).last.nil?
+        notes << :fx_missing
+      end
 
       Zakat::LineItem.new(
         account: account, balance: balance, currency: account.currency, fx_rate: fx_rate,
@@ -632,6 +649,7 @@ class Zakat::Calculator
       metals = categories.filter_map do |category|
         category.key if category.unit == :grams && category.wealth_today.nil? && !prices.price_per_gram(category.key)
       end
+      metals |= unpriced_metals
       return metals if money_nisab || categories.all? { |category| category.unit == :grams }
 
       # A required metal price also satisfies the lowest available basis.

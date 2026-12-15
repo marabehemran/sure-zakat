@@ -166,6 +166,28 @@ class Zakat::ShafiiCashTradeNisabTest < ActiveSupport::TestCase
     assert_equal 250, assessment.next_due_estimate(BigDecimal("0.025"))
   end
 
+  test "empty cash shows no hawl while trade goods meet the nisab, and starts one when cash arrives" do
+    holding(OtherAsset, "inventory", 10_000, since: 400)
+    checking = holding(Depository, "checking", 0, since: 400)
+
+    assessment = result
+    cash = assessment.category(:cash)
+    assert_equal :empty, cash.status
+    assert_nil cash.hawl_start
+    assert_nil cash.due_date
+    assert_empty cash.lots
+    assert_equal 0, cash.due
+    assert_equal 250, assessment.due
+
+    balance(checking, 30, 1000)
+    assessment = result
+    cash = assessment.category(:cash)
+    assert_equal :in_hawl, cash.status
+    assert_equal @today - 30, cash.hawl_start
+    assert_equal [ @today - 30 ], cash.lots.map(&:start_date)
+    assert_equal 250, assessment.due
+  end
+
   private
     def result
       Zakat::Calculator.new(user: @user, profile: @profile.reload, today: @today).result

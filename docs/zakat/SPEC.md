@@ -79,6 +79,7 @@ The ruling for each subtype is in the madhhab file §4.7.
 - The nisab is checked on pure grams.
 - Zakat = rate × pure grams × price per gram (24k gold or pure silver) **on the calculation day**.
 - If weight is missing, fall back to the account balance (money value) and show "add weight for accurate nisab".
+- If the weight is entered but that metal has no price, the value is unknown: the balance is never used. When the account held a positive balance on any day in the window, the category (Hanbali: the combined assessment) is "price needed", the price alert names the metal, and the account row says the price is needed rather than an exchange rate. A weighed account with no positive balance in the window needs no price (DECISIONS.md T35).
 
 ### 4.9 Technical cases
 - A negative asset balance counts as 0, with a warning on that line.
@@ -128,7 +129,7 @@ For each zakatable account `a` and each day `d` in the window:
 - Money categories (`cash`, `trade`, `shares`): `N = gold_nisab_grams × gold_price_per_gram`, or `silver_nisab_grams × silver_price_per_gram` when the basis is silver. N is constant across the window (documented limit).
 - `gold` and `silver`: the madhhab's nisab in pure grams.
 - The gram values and the default basis come from the madhhab file §2.
-- **Shared nisab between categories.** A madhhab can join money categories for the nisab check only, with `nisab_partners(category)`. The value compared with the nisab is then the category's own value plus its partners' values that day; the category's hawl, lots and amounts stay its own, and each keeps its own `nisab_rule` timing. A category that meets the nisab alone ignores its partners, so an unknown partner value never blocks it. When it needs a partner whose value is unknown, the check is unavailable (never zero) and the FX warning names the partner's currency. The calculator passes the joint values to `Zakat::HawlTracker` as `nisab_values` (used by both `:every_day` and `:end_of_hawl`). Shafi'i joins `cash` and `trade` (`madhhabs/shafii.md` §3.1).
+- **Shared nisab between categories.** A madhhab can join money categories for the nisab check only, with `nisab_partners(category)`. The value compared with the nisab is then the category's own value plus its partners' values that day; the category's hawl, lots and amounts stay its own, and each keeps its own `nisab_rule` timing. A category that meets the nisab alone ignores its partners, so an unknown partner value never blocks it. When it needs a partner whose value is unknown, the check is unavailable (never zero) and the FX warning names the partner's currency. A category that holds nothing has no hawl and no hawl start, even while its partners meet the nisab; its hawl starts the day money arrives. The calculator passes the joint values to `Zakat::HawlTracker` as `nisab_values` (used by both `:every_day` and `:end_of_hawl`). Shafi'i joins `cash` and `trade` (`madhhabs/shafii.md` §3.1).
 
 ### 6.3 Hawl start
 Depends on `nisab_rule(category)`:
@@ -160,12 +161,12 @@ For `gold` and `silver`, the same lot walk applies (DECISIONS.md T16), on the mo
 - an account that empties takes its last value from the **newest lots first**;
 - any other change (price, FX) is a market move, spread across the open lots by size.
 
-With `pooled_lots?` (Hanbali) all zakatable money is one walk, and its flows are the accounts' balance flows, so exchanging one kind of money for another keeps its hawl. The balance of weighed gold or silver is only a book value, so on the day such an account goes from zero to positive (DECISIONS.md H11):
+With `pooled_lots?` (Hanbali) all zakatable money is one walk, and its flows are the accounts' balance flows, so exchanging one kind of money for another keeps its hawl. The balance of weighed gold or silver is only a book value, so its flow follows its weighed value (DECISIONS.md H11, H12). On the day such an account goes from zero to positive:
 - if cash, trade and shares have **no net outflow** that day, the metal came from outside: its flow is its weighed value, a new lot with its own hawl;
-- if they have a net outflow, the metal is read as bought with that money: the book flow is kept, and the difference from its weighed value is a market move on the lots that paid for it;
-- if another gold or silver account empties that day, it is an exchange inside the pool: the book flow is kept too.
+- if another gold or silver account empties that day, the flow is also its weighed value: the emptied account leaves at its own weighed value, so an exchange of equal value is the same wealth;
+- otherwise, with a net outflow, the metal is read as bought with that money: the book flow is kept, and the difference from its weighed value is a market move on the lots that paid for it.
 
-If an amount needed for this choice is unknown, the day's flow is unknown and the result is unavailable. **Known limit:** metal from outside that arrives on the same day as an unrelated net cash outflow is read as a purchase, so when its balance differs from its weighed value the difference goes to the older lots.
+On the day it goes from positive to zero, its flow is minus the previous day's weighed value. On every other day its flow is zero: the weight did not change, and a balance edit is not money. If an amount needed for this choice is unknown, the day's flow is unknown and the result is unavailable. **Known limit:** metal from outside that arrives on the same day as an unrelated net cash outflow is read as a purchase, so when its balance differs from its weighed value the difference goes to the older lots.
 
 ### 6.5 Amounts
 - **A completed hawl stays owed.** When a lot (or an `:end_of_hawl` category) reaches its due date and is at or above nisab, zakat is fixed at `rate × value on the due date`. It stays owed even if the money is spent or the hawl breaks later. The lot then starts its next year. Each completed year is owed separately.

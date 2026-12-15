@@ -31,9 +31,28 @@ class ZakatsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "#zakat_alerts", text: /Some Zakat figures are unavailable/
-    assert_select "#zakat_alerts p", text: "Subtotal due for calculated categories only, before payments: $500.00"
+    assert_select "#zakat_alerts p", text: "Known zakat due so far, before payments: $500.00"
     assert_select "#zakat_due", count: 0
     assert_select "#zakat_remaining", count: 0
+  end
+
+  test "weighed gold without a price renders as price needed, with no amounts" do
+    @profile.update!(gold_price_per_gram: nil, silver_price_per_gram: 2, nisab_basis: "silver")
+    gold = @user.family.accounts.create!(owner: @user, name: "Gold bar", balance: 0, currency: "USD",
+                                         accountable: OtherAsset.new(subtype: "gold_savings"))
+    @profile.account_settings.create!(account: gold, weight_grams: 200, karat: 24)
+    Balance.create!(account: gold, date: 400.days.ago.to_date, currency: "USD", balance: 1, start_cash_balance: 1)
+
+    get zakat_path
+
+    assert_response :success
+    assert_select "#zakat_category_gold", text: /Price needed/
+    assert_select "#zakat_explanation tr", text: /Gold bar/ do
+      assert_select "p", text: /Enter today's gold or silver price per gram/
+      assert_select "p", text: /No exchange rate found/, count: 0
+    end
+    assert_select "#zakat_alerts p", text: "Known zakat due so far, before payments: $250.00"
+    assert_select "#zakat_due", count: 0
   end
 
   test "reading Zakat does not initialize categories" do
@@ -236,7 +255,7 @@ class ZakatsControllerTest < ActionDispatch::IntegrationTest
 
     get zakat_path
 
-    assert_select "#zakat_alerts", text: /Subtotal due.*\$250.00/m
+    assert_select "#zakat_alerts", text: /Known zakat due so far.*\$250.00/m
     assert_select "#zakat_alerts", text: /silver price per gram/
     assert_select "#zakat_due, #zakat_remaining, #zakat_monthly", count: 0
     assert_select "#zakat_category_cash", text: /\$250.00/

@@ -95,9 +95,12 @@ class Zakat::HawlTracker
           lots.reject! { |lot| lot[:amount] <= 0 }
         else
           lot = index.zero? ? opening_lot(values[index]) : new_lot(date, values[index])
-          hawl_start = lot[:start]
-          lots = [ lot ]
+          # The nisab can be met by other categories while this one holds
+          # nothing (Shafi'i cash and trade): no lot then, and no hawl.
+          lots = lot[:amount].positive? ? [ lot ] : []
         end
+        # The hawl starts with the first lot, and ends when none is left.
+        hawl_start = lots.empty? ? nil : hawl_start || lots.first[:start]
 
         lots.each do |lot|
           next unless lot[:due] == date
@@ -112,7 +115,7 @@ class Zakat::HawlTracker
       open_lots = (lots || []).map { |lot| Zakat::Lot.new(start_date: lot[:start], amount: lot[:amount], due_date: lot[:due]) }
       due_date = open_lots.map(&:due_date).min
       Outcome.new(
-        status: status(completed, lots ? :in_hawl : :below_nisab),
+        status: status(completed, lots.nil? ? :below_nisab : lots.any? ? :in_hawl : :empty),
         hawl_start: hawl_start, due_date: due_date,
         broke_on: broke_on, lots: open_lots, completed: completed, start_unknown: start_unknown,
         due_date_estimated: (lots || []).any? { |lot| lot[:start_unknown] && lot[:due] == due_date }

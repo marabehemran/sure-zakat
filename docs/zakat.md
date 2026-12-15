@@ -127,7 +127,10 @@ sync runs, a banner says the figures may change.
    silver that appears on a day when cash, trade goods and shares have no net
    outflow came from outside: it starts its own hawl at its weighed value. On
    a day with a net outflow it is read as bought with that money and keeps its
-   hawl (DECISIONS H11).
+   hawl (DECISIONS H11). Weighed metal always leaves the pool at its weighed
+   value, so gold exchanged for silver of the same value is the same wealth,
+   and editing the balance without changing the weight is not money
+   (DECISIONS H12).
    - **Cash, gold, silver and shares** must stay at or above nisab every day.
      One day below breaks the hawl. A new hawl starts on the next day at or
      above nisab.
@@ -137,7 +140,9 @@ sync runs, a banner says the figures may change.
      last day for trade. Each still owes zakat on its own amount, on its own
      hawl. If one meets the nisab alone, a missing exchange rate for the other
      does not block it; if it needs the other and that value is unknown, the
-     result is unavailable, never zero.
+     result is unavailable, never zero. A category that holds nothing has no
+     hawl, even while the other meets the nisab; its hawl starts the day money
+     arrives.
    - **New money gets its own hawl (lots).** Each day's change is split into
      flows (money in or out) and market moves (prices, FX, manual value
      updates).
@@ -262,9 +267,11 @@ Decisions made during the build:
   through exchange-rate synchronization and reload. The page reads stored
   rates only. Current metal prices still apply across the window.
 - Weighed gold and silver are valued at pure grams × the selected price per
-  gram (spec §4.7). Gold without a weight (or without a karat) uses its
-  balance, converted to grams at today's price for the nisab check, and the
-  page asks for the weight.
+  gram (spec §4.7). Without that metal's price their value is unknown, never
+  the balance: if the account held metal in the window, the page asks for the
+  price and shows no final total (DECISIONS T35). Gold without a weight (or
+  without a karat) uses its balance, converted to grams at today's price for
+  the nisab check, and the page asks for the weight.
 - Drops in an insolvent receivable's balance over the window raise an alert.
   A drop does not prove collection, so the alert asks you to check whether you
   received the money.
