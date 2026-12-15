@@ -357,9 +357,9 @@ class ZakatsControllerTest < ActionDispatch::IntegrationTest
       assert_equal 100, @profile.reload.gold_price_per_gram
       assert_equal 1.2, @profile.silver_price_per_gram
 
-      travel 13.hours do
+      travel 37.hours do
         get zakat_path
-        assert_select "[role=status]", text: /over 12 hours old/
+        assert_select "[role=status]", text: /over 36 hours old/
         assert_select "#zakat_due", text: "$250.00"
       end
 

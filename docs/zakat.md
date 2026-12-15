@@ -83,9 +83,16 @@ Scheduled checks run every 15 minutes while the request interval is at least
 Other deployments using the same key do not share this budget.
 
 A missing, unsupported or stale quote falls back to the saved manual inputs
-and is marked on the page. Either provider timestamp reaching 12 hours makes
-the quote stale. A failed refresh leaves the previous snapshot and last
-successful update time intact. Without the required inputs, independent
+and is marked on the page. Two limits apply:
+
+- **Requests:** at most one every 12 hours. The attempt is reserved before the
+  request, so a failed request also waits 12 hours, because it still uses
+  quota.
+- **Validity:** a quote stays valid until either provider timestamp is 36
+  hours old. One failed refresh therefore does not drop the automatic prices.
+
+A failed refresh leaves the previous snapshot and last successful update time
+intact (DECISIONS T36). Without the required inputs, independent
 categories can still be shown but the total is unavailable.
 
 **Historical limitation.** Both modes use one current price pair for the entire

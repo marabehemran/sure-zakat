@@ -69,7 +69,7 @@ en:
     metal_prices:
       source: "Metals.Dev · %{currency} per gram"
       updated: "Last successful update: %{time} %{zone}"
-      stale: Automatic prices are over 12 hours old.
+      stale: Automatic prices are over 36 hours old.
       unavailable: Automatic prices are not available yet.
       unsupported: "Automatic prices are unavailable for %{currency}."
       fallback: Using saved manual prices where available. Check the manual amounts and currency before relying on this calculation.

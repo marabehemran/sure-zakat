@@ -2,6 +2,9 @@
 class Zakat::MetalPrices
   CACHE_KEY = "metals_dev_latest_usd_g"
   INTERVAL = 12.hours
+  # A quote stays valid long enough to survive one failed refresh. Failed
+  # requests still consume quota, so a failure is not retried sooner.
+  STALE_AFTER = 36.hours
 
   def self.refresh
     return unless Provider::MetalsDev.configured?
@@ -52,7 +55,7 @@ class Zakat::MetalPrices
     def quote_status
       return :unavailable unless @quote
       return :unsupported unless @quote["currencies"].key?(@profile.user.family.currency)
-      return :stale if [ @quote["metal_at"], @quote["fx_at"] ].min <= INTERVAL.ago.to_i
+      return :stale if [ @quote["metal_at"], @quote["fx_at"] ].min <= STALE_AFTER.ago.to_i
 
       :fresh
     end

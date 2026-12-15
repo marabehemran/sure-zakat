@@ -34,12 +34,57 @@ class Zakat::MetalPricesTest < ActiveSupport::TestCase
     @provider.expects(:latest).twice.returns(@success, @failure)
     Zakat::MetalPrices.refresh
     updated_at = prices.updated_at
-    travel 13.hours do
+    travel 37.hours do
       2.times { Zakat::MetalPrices.refresh }
       assert_equal updated_at, prices.updated_at
       assert_equal :stale, prices.status
       assert_equal 100, prices.price_per_gram(:gold)
       assert_equal "timeout", DebugLogEntry.where(provider_key: "metals_dev").last.metadata["reason"]
+    end
+  end
+
+  # Requests are reserved every 12 hours, but a quote stays valid for 36, so
+  # one failed refresh does not drop the automatic prices (DECISIONS T36).
+  test "a quote survives one failed refresh 13 hours later" do
+    @provider.expects(:latest).twice.returns(@success, @failure)
+    Zakat::MetalPrices.refresh
+    updated_at = prices.updated_at
+    travel 13.hours do
+      Zakat::MetalPrices.refresh
+      assert_equal :fresh, prices.status
+      assert_equal BigDecimal("110.1234"), prices.price_per_gram(:gold)
+      assert_equal updated_at, prices.updated_at
+    end
+  end
+
+  test "a quote is fresh until 36 hours, then the saved manual prices are used" do
+    base = Time.zone.parse("2026-12-15 05:15:00 UTC")
+    travel_to(base) do
+      @provider.expects(:latest).once.returns(quote_response(gold: "110.1234"))
+      Zakat::MetalPrices.refresh
+    end
+    travel_to(base + 36.hours - 1.second) do
+      assert_equal :fresh, prices.status
+      assert_equal BigDecimal("110.1234"), prices.price_per_gram(:gold)
+    end
+    travel_to(base + 36.hours) do
+      assert_equal :stale, prices.status
+      assert_equal 100, prices.price_per_gram(:gold)
+    end
+  end
+
+  test "a successful refresh after a failed one replaces the quote" do
+    base = Time.zone.parse("2026-12-15 05:15:00 UTC")
+    first = travel_to(base) { quote_response(gold: "110.1234") }
+    second = travel_to(base + 26.hours) { quote_response(gold: "120") }
+    @provider.expects(:latest).times(3).returns(first, @failure, second)
+    travel_to(base) { Zakat::MetalPrices.refresh }
+    travel_to(base + 13.hours) { Zakat::MetalPrices.refresh }
+    travel_to(base + 26.hours) do
+      Zakat::MetalPrices.refresh
+      assert_equal :fresh, prices.status
+      assert_equal BigDecimal("120"), prices.price_per_gram(:gold)
+      assert_equal Time.current.to_i, prices.updated_at.to_i
     end
   end
 
@@ -82,5 +127,10 @@ class Zakat::MetalPricesTest < ActiveSupport::TestCase
   private
     def prices
       Zakat::MetalPrices.new(@profile)
+    end
+
+    def quote_response(gold:)
+      data = @quote.merge("gold" => gold, "metal_at" => Time.current.to_i, "fx_at" => Time.current.to_i)
+      Provider::Response.new(success?: true, data: data, error: nil)
     end
 end
