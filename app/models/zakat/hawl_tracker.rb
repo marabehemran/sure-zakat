@@ -59,7 +59,7 @@ class Zakat::HawlTracker
     # the next hawl starts on the next day at or above nisab. Days before the
     # user's own hawl start date are ignored. A start date older than the
     # window anchors the wealth already held on its first day (see
-    # `anchored_lot`), so the anniversaries do not move as the window moves.
+    # `opening_lot`), so the anniversaries do not move as the window moves.
     #
     # Money in opens a new lot; money out takes from the newest lots first (an
     # assumption that protects the hawl of older money); any other change

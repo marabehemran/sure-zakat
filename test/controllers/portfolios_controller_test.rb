@@ -212,9 +212,10 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", portfolio_path, count: 0
   end
 
-  # Portfolio is the only desktop-only entry, so every other item still
-  # reaches both bars: the mobile bar is the desktop rail without Portfolio,
-  # plus the mobile-only Assistant.
+  # Portfolio and Zakat are the desktop-only entries; phones reach Zakat
+  # through the user menu instead. Every other item still reaches both bars:
+  # the mobile bar is the desktop rail without those two, plus the mobile-only
+  # Assistant.
   test "every other nav item still renders in both bars" do
     get root_path
     assert_response :success
@@ -222,8 +223,12 @@ class PortfoliosControllerTest < ActionDispatch::IntegrationTest
     desktop = css_select("ul li a").map { |link| link["href"] }
     mobile = css_select("nav[data-viewport-target=bottomNav] a").map { |link| link["href"] }
 
-    assert_includes desktop, portfolio_path
-    assert_equal desktop - [ portfolio_path ], mobile - [ chats_path ]
+    assert_equal 1, desktop.count(portfolio_path)
+    assert_equal 1, desktop.count(zakat_path)
+    assert_not_includes mobile, portfolio_path
+    assert_not_includes mobile, zakat_path
+    assert_select "[data-testid=user-menu-zakat] a[href=?]", zakat_path
+    assert_equal desktop - [ portfolio_path, zakat_path ], mobile - [ chats_path ]
     assert_includes mobile, chats_path if @family.assistant_enabled?
   end
 
