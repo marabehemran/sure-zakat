@@ -1,14 +1,34 @@
-# Zakat (Shafi'i)
+# Zakat
 
 The Zakat page (`/zakat`) shows each user's expected zakat (obligatory alms),
 calculated from their accounts. It explains every amount: the rule that
-applied and its source. It follows the Shafi'i school. Other schools
-(madhhabs) can be added later as new `Zakat::Madhhab::*` classes.
+applied and its source. Two schools (madhhabs) are supported: Shafi'i (the
+default) and Hanbali. Each user picks one under "School (madhhab)" in Zakat
+settings. Each school is one `Zakat::Madhhab::*` class; Hanafi is planned.
 
-The full specification is in [`docs/zakat/SPEC.md`](zakat/SPEC.md).
+This file describes the Shafi'i rules in detail. The Hanbali rules are in
+[`docs/zakat/madhhabs/hanbali.md`](zakat/madhhabs/hanbali.md). The shared
+specification is in [`docs/zakat/SPEC.md`](zakat/SPEC.md), and the decisions
+log in [`docs/zakat/DECISIONS.md`](zakat/DECISIONS.md).
 
 ## What the page shows
 
+From top to bottom:
+
+- **Header:** the title, the school in use, and a "Settings" link that jumps
+  to Zakat settings.
+- **Metal price notice** (automatic price mode only): shown at the top when
+  automatic prices are missing, stale or unsupported. Fresh automatic prices
+  appear inside the summary instead.
+- **Alerts:**
+  - balances still syncing;
+  - a gold or silver price is missing;
+  - a hawl (one lunar year) broke after your own start date;
+  - hawl dates are estimates (wealth older than the window);
+  - a negative balance;
+  - a missing exchange rate;
+  - the balance of an insolvent receivable dropped (zakat for past years may
+    be due if you received the money; nothing is due for a correction).
 - **Summary:** one plain sentence for the current state (zakat left to pay,
   fully paid, nothing due yet, below the nisab, no zakatable accounts, or
   remaining unknown), then due now − paid so far (transactions in the Zakat
@@ -18,28 +38,28 @@ The full specification is in [`docs/zakat/SPEC.md`](zakat/SPEC.md).
   today's cash and, in automatic mode, the current metal prices; and the next
   due date in Gregorian and Hijri with about how much falls due then at
   today's value (before debts for Hanbali).
-- **Alerts:**
-  - balances still syncing;
-  - a gold or silver price is missing;
-  - a hawl (one lunar year) broke after your own start date;
-  - a negative balance;
-  - a missing exchange rate;
-  - the balance of an insolvent receivable dropped (zakat for past years may
-    be due if you received the money; nothing is due for a correction).
-- **Categories:** cash, gold, silver, trade goods and shares. Each has its own
-  nisab, status, hawl start and next due date, plus the money that completed
-  its year and the money still completing its year.
-- **Why this amount? / Account by account:** one row per account. It shows the
-  account with its category underneath, the balance, the rule with its source
-  link underneath, percent counted and
-  zakatable amount; the FX rate column appears only when an account uses
-  another currency. Debts are listed separately as "not deducted (Shafi'i)".
-- **Early payment estimate** (closed by default, hidden when zero) uses today's balances. It is optional and is not added to the remaining amount. Outstanding obligations and recorded payments are calculated separately.
+- **Why this amount?** First the category cards, then the account table:
+  - **Categories:** cash, gold, silver, trade goods and shares. Each card
+    shows the nisab, status, hawl start and next due date, plus the money that
+    completed its year and the money still completing its year. For Shafi'i,
+    cash and trade goods share the nisab and their cards say so. For Hanbali,
+    one "All money combined (Hanbali)" card holds the hawl and amounts, and
+    each category card shows its share.
+  - **Account by account:** one row per account. It shows the account with
+    its category underneath, the balance, the rule with its source link
+    underneath, percent counted and zakatable amount; the FX rate column
+    appears only when an account uses another currency. Debts are listed
+    separately: "not deducted (Shafi'i)" or "deducted (Hanbali)".
+- **Thinking of paying early?** (the early payment estimate; closed by
+  default, hidden when zero) uses today's balances. It is optional and is not
+  added to the remaining amount. Outstanding obligations and recorded payments
+  are calculated separately.
 - **Monthly breakdown** (closed by default): the last 12 months. For each month: wealth per category
   at month end, zakat for years completed in that month, and payments.
 - **Settings:**
-  - gold and silver prices per gram, their currency, the nisab basis and an
-    optional hawl start date;
+  - the price source (manual or automatic), gold and silver prices per gram,
+    their currency, the school (madhhab), the nisab basis and an optional
+    hawl start date;
   - per-account details: intent, how the asset was acquired, intent changes,
     withdrawable, zakatable percent, company zakatable percent, debtor status,
     weight, karat and purity.
@@ -86,7 +106,8 @@ sync runs, a banner says the figures may change.
    accounts shared with you for finances). Active accounts only: disabled,
    draft and pending-deletion accounts are left out. Accounts excluded from
    reports are still included, because zakat is a religious duty, not a report.
-2. **Ruling per account** (`Zakat::Madhhab::Shafii`): every account maps to at
+2. **Ruling per account** (`Zakat::Madhhab::Shafii`, or
+   `Zakat::Madhhab::Hanbali` for Hanbali users): every account maps to at
    most one category, with a percent, a rule and a source. See the table below.
 3. **Daily series** (`Zakat::Calculator`):
    - The window is the last three Hijri years.
@@ -99,7 +120,10 @@ sync runs, a banner says the figures may change.
      the same walk as cash, on the metal's money value. An account that turns
      positive brings new metal (a new lot), one that empties takes from the
      newest lots, and price changes are market moves.
-4. **Hawl** (`Zakat::HawlTracker`):
+4. **Hawl** (`Zakat::HawlTracker`). The points below are the Shafi'i rules.
+   Hanbali pools all zakatable money into one hawl, checks the combined nisab
+   every day (trade goods included) and deducts debts on the due date
+   ([`hanbali.md`](zakat/madhhabs/hanbali.md) §4).
    - **Cash, gold, silver and shares** must stay at or above nisab every day.
      One day below breaks the hawl. A new hawl starts on the next day at or
      above nisab.
@@ -376,7 +400,7 @@ after reapplying the migration.
   - zakat al-fitr;
   - historical metal prices;
   - moon sighting;
-  - other madhhabs (planned).
+  - the Hanafi madhhab (planned).
 
 ## Sources
 
@@ -411,10 +435,12 @@ after reapplying the migration.
 | Piece | File |
 |---|---|
 | Entry point | `app/models/zakat/calculator.rb` (`Zakat::Calculator.new(user:).result`) |
-| Shafi'i rules | `app/models/zakat/madhhab/shafii.rb` (registry in `app/models/zakat/madhhab.rb`) |
+| School rules | `app/models/zakat/madhhab/shafii.rb`, `app/models/zakat/madhhab/hanbali.rb` (registry in `app/models/zakat/madhhab.rb`) |
 | Hawl and lots | `app/models/zakat/hawl_tracker.rb` |
 | Hijri calendar | `app/models/zakat/hijri_date.rb` |
 | FX cache | `app/models/zakat/currency_converter.rb` |
+| Payments | `app/models/zakat/payments.rb` |
+| Metal prices | `app/models/zakat/metal_prices.rb`, `app/models/provider/metals_dev.rb`, `app/jobs/refresh_metal_prices_job.rb` |
 | Value objects | `app/models/zakat/result.rb`, `line_item.rb`, `lot.rb`, `ruling.rb` |
 | Inputs | `app/models/zakat_profile.rb`, `app/models/zakat_account_setting.rb` |
 | Page | `app/controllers/zakats_controller.rb`, `app/controllers/zakat/account_settings_controller.rb`, `app/views/zakats/`, `config/locales/views/zakats/en.yml` |
@@ -422,11 +448,18 @@ after reapplying the migration.
 
 ## Demo flow (5 minutes)
 
-1. Open **Zakat** in the sidebar. Enter today's gold price and explain the
-   numbers and the "Account by account" table.
+1. Open **Zakat** in the sidebar (on a phone, from the user menu). If no
+   price is set, use **Settings** at the top, enter today's gold price per
+   gram and save. Read the summary sentence, then explain **Why this
+   amount?**: the category cards and the "Account by account" table with
+   each rule and its source.
 2. Add a backdated deposit to a checking account. After the sync, the result
    changes.
-3. Edit the jewelry account and set its asset type to "Worn jewelry". It
-   becomes exempt.
-4. Under Account settings, set land to intent "Trade" with "Purchase".
-5. Add a transaction in the "Zakat" category. The remaining amount drops.
+3. Edit the jewelry account and set its "Asset type" to "Worn jewelry" (also
+   reachable from "Change asset type" under Account settings). It becomes
+   exempt.
+4. Under **Account settings**, set land to intent "Trade" with "How you got
+   it" set to "Purchase". It moves to trade goods.
+5. Click **Record a payment**. It opens a new expense with the Zakat payment
+   category selected (saving Zakat settings in step 1 creates that category).
+   Save it, and the remaining amount drops.

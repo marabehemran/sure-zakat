@@ -29,6 +29,60 @@ involved: [Discord](https://discord.gg/36ZGBsxYEK) • [Website](https://sure.am
 > This repository is a community fork of the now-abandoned Maybe Finance project. <br />
 > Learn more in their [final release](https://github.com/maybe-finance/maybe/releases/tag/v0.6.0) doc.
 
+## Individual improvement round: Zakat
+
+Our hackathon team built the Zakat feature in Sure (baseline [`7b2516c9e`](https://github.com/marabehemran/sure-zakat/commit/7b2516c9e0f4f51252c208604e770cf3653fc856)). This branch is my individual work on it. The goal was to make the existing feature trustworthy and easy to understand, not bigger.
+
+| What was weak | What I changed | Why it matters |
+|---|---|---|
+| A missing metal price looked like "no zakat". | Zero and "unavailable" are separate. Prices can update automatically (Metals.Dev). ([`6fdb38f79`](https://github.com/marabehemran/sure-zakat/commit/6fdb38f796d9c2e7793b080373934aa9d73ad2f8)) | Missing input never reads as "nothing owed". |
+| A missing exchange rate counted as zero and could hide zakat already owed. | Known obligations stay visible; the warning names the currency and dates. ([`d78748e1d`](https://github.com/marabehemran/sure-zakat/commit/d78748e1d53326b091e51fb4333df29faa2d68e9)) | Foreign accounts cannot hide a debt. |
+| Each renewal moved the zakat date one day later. | Renewals keep the original Hijri anniversary. ([`0b5855c51`](https://github.com/marabehemran/sure-zakat/commit/0b5855c5156be9f55bb4d28385db3af281ca7692)) | Due dates stay right every year. |
+| A pending payment already reduced the remaining zakat. | Only settled payments count. ([`280c1d822`](https://github.com/marabehemran/sure-zakat/commit/280c1d822723b1be1a7b8ee328907a90144c3d58)) | "Remaining" is not lowered too early. |
+| Renaming the Zakat category made payments disappear. | Payments follow a category role, not its name. ([`c4bcc1d39`](https://github.com/marabehemran/sure-zakat/commit/c4bcc1d39fb4c809f7c6a38e4a99922e2354ef65)) | Payment history survives renames. |
+| For wealth older than the 3-year window, the due date moved every day. | It is fixed on the user's own date, or labelled an estimate. ([`7a64b7048`](https://github.com/marabehemran/sure-zakat/commit/7a64b7048d75e72cc6d0ded8c42c1ce9511c161f)) | The date is stable between visits. |
+| In automatic price mode the page opened with metal prices; the totals gave no plain answer. | The page answers: how much do I owe, why, and what do I do next. ([`e2de2c2a7`](https://github.com/marabehemran/sure-zakat/commit/e2de2c2a7050a96a224fcdf5f92d8ad6ac9984db)) | The result is clear without reading every table. |
+| A correction to a debt owed to you was shown as money collected; phones had no link to Zakat. | The alert only reports the drop; the user menu links to Zakat. ([`551c65946`](https://github.com/marabehemran/sure-zakat/commit/551c65946046dec08c48f4ed719df240b598a38d)) | No unproven claims; works on phones. |
+| For Shafi'i, cash and trade goods had separate nisab checks with no source. | They complete each other's nisab, with sources. ([`c3d4cba54`](https://github.com/marabehemran/sure-zakat/commit/c3d4cba5451166ea5f958a5a16e257e8b389c1f6)) | A sourced rule; a common case is no longer missed. |
+
+### How it fits in Sure
+
+```mermaid
+flowchart LR
+  A["Accounts"] --> C["Zakat::Calculator"]
+  B["Daily balances"] --> C
+  X["Exchange rates"] --> C
+  T["Transactions"] --> P["Zakat::Payments"] --> C
+  M["Zakat::MetalPrices"] --> C
+  S["Zakat::Madhhab (school rules)"] --> C
+  C <--> H["Zakat::HawlTracker (lunar years)"]
+  C --> R["Zakat::Result"] --> V["/zakat page"]
+```
+
+- `Zakat::Calculator` reads the user's accounts, daily balances, exchange rates and settled Zakat payments (`Zakat::Payments`).
+- `Zakat::Madhhab` holds the school rules (Shafi'i, Hanbali), `Zakat::HawlTracker` the lunar years, `Zakat::MetalPrices` the prices. `Zakat::Result` feeds the page.
+- No zakat result is stored, only settings. It is computed on each visit, so edits and imports show up after Sure syncs.
+
+### Decisions and known limits
+
+- Current metal prices apply to past years.
+- Only the last 3 Hijri years are checked.
+- Money is tracked per category, so unrelated same-day money between accounts can cancel out.
+- Some rulings still need a scholar's confirmation ([limits](docs/zakat.md#limits-and-what-is-not-supported)).
+- I also explored a dated gold and silver ownership ledger, but my tests found open attribution errors, so I left it out of this submission.
+
+### How to view it
+
+Sign in and open `/zakat` (sidebar; on phones, the user menu). Tests:
+
+```sh
+DISABLE_PARALLELIZATION=true bin/rails test test/models/zakat test/integration/zakat test/controllers/zakats_controller_test.rb
+```
+
+Docs: [`docs/zakat.md`](docs/zakat.md), [`docs/zakat/SPEC.md`](docs/zakat/SPEC.md), [`docs/zakat/DECISIONS.md`](docs/zakat/DECISIONS.md).
+
+AI assistants were used, as the hackathon rules allow.
+
 ## Backstory
 
 The [Maybe Finance](https://github.com/maybe-finance/maybe) (archived/abandoned repo) team spent most of 2021–2022 building a full-featured personal finance and wealth management app. It even included an “Ask an Advisor” feature that connected users with a real CFP/CFA — all included with your subscription.

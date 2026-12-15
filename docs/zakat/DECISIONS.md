@@ -72,6 +72,7 @@ Known limits recorded with R10, not implemented: goods bought with cash that had
 | T24 | Per-account settings are inline, one expandable card per account, rather than a dialog. The asset type is changed in the account's own edit form. **(build)** | No extra routes beyond spec §8. |
 | T25 | The sync banner shows while the family or any of the user's finance accounts has a visible sync. **(build)** | Entry edits sync the account only, not the family. |
 | T26 | A setting for an account outside `Current.user.finance_accounts` returns 404. **(build)** | Spec §11 test 12. |
+| T33 | Supersedes the name "Pay everything now" in T21 and H10. The amount and rules are unchanged; the page now calls it the early payment estimate ("Thinking of paying early?"), shows it in a closed section after "Why this amount?", hides it when zero, and never adds it to the remaining amount. **(build)** | The page redesign (commit e2de2c2a7) put what is owed first; paying early is optional. |
 
 ### Process
 | # | Decision | Why |

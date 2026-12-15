@@ -4,7 +4,7 @@ Status: **approved for implementation.** This is the source of truth for everyth
 
 **Madhhab rulings live in their own files** under [`madhhabs/`](madhhabs/):
 - [`madhhabs/shafii.md`](madhhabs/shafii.md): Shafi'i (v1, built).
-- [`madhhabs/hanbali.md`](madhhabs/hanbali.md): Hanbali (draft, lists what differs from Shafi'i).
+- [`madhhabs/hanbali.md`](madhhabs/hanbali.md): Hanbali (built; lists what differs from Shafi'i).
 - Hanafi: coming later as `madhhabs/hanafi.md`.
 
 Always read this file first, then **only** the madhhab file you are working on. Section numbers are kept stable: §2 and §4 (rulings) are in each madhhab file under the same numbers, so code comments like "spec §4.7" still point to the right place.
@@ -92,7 +92,7 @@ The ruling for each subtype is in the madhhab file §4.7.
 ## 5. User inputs
 
 **Profile** (one per user):
-- `madhhab` (`shafii` today; one value per class in `Zakat::Madhhab::REGISTRY`)
+- `madhhab` (`shafii` or `hanbali` today; one value per class in `Zakat::Madhhab::REGISTRY`)
 - `nisab_basis` (`gold` | `silver`; a madhhab may add a value, for example Hanbali `lowest`). The default comes from the madhhab.
 - `gold_price_per_gram`, `silver_price_per_gram`, `price_currency` (default: the family currency)
 - `hawl_start_date` (optional; cannot be after today, since a future start would skip every day)
@@ -164,7 +164,7 @@ For `gold` and `silver`, the same lot walk applies (DECISIONS.md T16), on the mo
 - **A completed hawl stays owed.** When a lot (or an `:end_of_hawl` category) reaches its due date and is at or above nisab, zakat is fixed at `rate × value on the due date`. It stays owed even if the money is spent or the hawl breaks later. The lot then starts its next year. Each completed year is owed separately.
 - **Due now** = Σ over all completed years in the window.
 - **Upcoming:** each open lot with its due date and an estimate (`rate × current value`).
-- **Pay everything now (early payment)** = `rate × W(today)` for every category with `W(today) ≥ N`.
+- **Early payment estimate** (shown as "Thinking of paying early?"; earlier drafts called it "Pay everything now") = `rate × W(today)` for every category with `W(today) ≥ N`. It is optional and never added to the remaining amount.
 - **Below nisab:** "No zakat on {category}: {N − W} short of nisab."
 - **Debts:** if `deduct_debts?` is false, liabilities are listed and marked "not deducted ({madhhab})". If true, the madhhab file says how they are deducted.
 
@@ -258,6 +258,7 @@ docs/zakat.md                         # rules, sources, assumptions, limits (req
 - `Category.default_categories` gets "Zakat", with its locale key.
 - The sidebar nav gets a "Zakat" item through a helper like `portfolio_nav_item`, with icon `hand-coins` or a similar Lucide icon via the `icon` helper.
 - **Not preview-gated**, so the demo shows it by default.
+- The nav item is desktop-only, because the mobile bottom bar is full. On phones, Zakat is a link in the user menu (DECISIONS T32).
 
 **Madhhab interface.** `Zakat::Calculator` asks `Zakat::Madhhab.for(profile.madhhab)` for:
 - `category_for(account, setting)`
@@ -286,17 +287,21 @@ Each madhhab file has a table with its answers to these. A madhhab may need a ne
 
 ## 10. UI (DS components, functional tokens, `t()`, `icon` helper)
 
-1. **Summary cards:**
-   - due now, with paid and remaining;
-   - cash nisab, with W today;
-   - nearest due date, Gregorian and Hijri.
-2. **Alerts:** hawl broke, price missing, sync running, insolvent receivable balance dropped, negative balance.
-3. **Per-category cards:** status (above or below nisab), hawl start and due date, and lots with their due dates.
-4. **"How we calculated it" table:** one row per account (§6.8), plus a liabilities section marked "not deducted ({madhhab})" or "deducted ({madhhab})".
-5. **"Pay everything now" box** (early payment).
-6. **Monthly breakdown table** (12 months).
-7. **Settings form** (profile) and **per-account settings** (an inline row edit or a dialog).
-8. **Rules, sources and limits** (a disclosure section) with the links from the madhhab file.
+The page, from top to bottom (as built):
+
+1. **Header** with a "Settings" link, and in automatic price mode a **metal price notice** when the prices are missing, stale or unsupported.
+2. **Alerts:** sync running, price missing, hawl broke, hawl dates are estimates, insolvent receivable balance dropped, negative balance, missing exchange rate.
+3. **Summary cards:**
+   - one sentence for the state (left to pay, fully paid, hawl running, below nisab, nothing zakatable, remaining unknown), then due now − paid = remaining, and a "Record a payment" link;
+   - cash nisab, with W today (and fresh automatic prices);
+   - nearest due date, Gregorian and Hijri, with about how much falls due then.
+4. **"Why this amount?"**:
+   - **per-category cards:** status, nisab, hawl start and due date, completed years and open lots with their due dates;
+   - **"Account by account" table:** one row per account (§6.8), plus a liabilities section marked "not deducted ({madhhab})" or "deducted ({madhhab})".
+5. **"Thinking of paying early?"** (the early payment estimate, a closed disclosure, hidden when zero).
+6. **Monthly breakdown table** (12 months, a closed disclosure).
+7. **Settings form** (profile) and **per-account settings** (an inline expandable card per account).
+8. **Rules, sources and limits** (a closed disclosure) with the links from the madhhab file.
 
 ---
 
