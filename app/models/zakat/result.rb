@@ -75,12 +75,18 @@ class Zakat::Result
   # today (0 when the madhhab does not deduct debts). `start_unknown` marks
   # hawl dates that are estimates (wealth older than the window);
   # `due_date_estimated` marks `due_date` itself as one of them.
+  # `nisab_wealth` is what today's nisab check compares: `wealth_today` plus
+  # the categories in `nisab_partners` (Shafi'i cash and trade goods), or nil
+  # when that is unknown. It defaults to `wealth_today`.
   Category = Data.define(
     :key, :unit, :nisab, :nisab_rule, :wealth_today, :value_today, :status,
-    :hawl_start, :due_date, :broke_on, :lots, :completed, :due, :start_unknown, :due_date_estimated
+    :hawl_start, :due_date, :broke_on, :lots, :completed, :due, :start_unknown, :due_date_estimated,
+    :nisab_wealth, :nisab_partners
   ) do
-    def initialize(start_unknown: false, due_date_estimated: false, **attributes)
-      super
+    def initialize(start_unknown: false, due_date_estimated: false, nisab_partners: [], **attributes)
+      attributes[:nisab_wealth] = attributes[:wealth_today] unless attributes.key?(:nisab_wealth)
+      super(start_unknown: start_unknown, due_date_estimated: due_date_estimated,
+            nisab_partners: nisab_partners.freeze, **attributes)
     end
 
     def due_date_hijri
@@ -100,14 +106,14 @@ class Zakat::Result
     end
 
     def meets_nisab?
-      nisab.present? && wealth_today.present? && wealth_today >= nisab
+      nisab.present? && nisab_wealth.present? && nisab_wealth >= nisab
     end
 
     def short_of_nisab
-      return if unavailable? || wealth_today.nil?
+      return if unavailable? || nisab_wealth.nil?
       return 0.to_d if nisab.nil? || meets_nisab?
 
-      nisab - wealth_today
+      nisab - nisab_wealth
     end
 
     # Zakat at today's value if each open lot completed its year now.

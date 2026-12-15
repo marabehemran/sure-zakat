@@ -104,6 +104,12 @@ sync runs, a banner says the figures may change.
      One day below breaks the hawl. A new hawl starts on the next day at or
      above nisab.
    - **Trade goods** are checked at the end of the hawl only.
+   - **Cash and trade goods share the nisab (Shafi'i).** The value compared
+     with the nisab is cash + trade goods: every day for cash, on the hawl's
+     last day for trade. Each still owes zakat on its own amount, on its own
+     hawl. If one meets the nisab alone, a missing exchange rate for the other
+     does not block it; if it needs the other and that value is unknown, the
+     result is unavailable, never zero.
    - **New money gets its own hawl (lots).** Each day's change is split into
      flows (money in or out) and market moves (prices, FX, manual value
      updates).
@@ -139,8 +145,16 @@ sync runs, a banner says the figures may change.
 | Debts you owe | Not deducted | al-Jaziri, vol. 1 |
 | New money during the hawl | Starts its own hawl | Jordan Iftaa 226278; SeekersGuidance |
 | Worn, permissible jewelry | Exempt; hoarded jewelry counts | al-Jaziri, vol. 1 |
-| Combining categories | Not combined; each has its own nisab and hawl | Project decision |
+| Combining categories | Cash and trade goods complete each other's nisab; each keeps its own amount and hawl. Gold, silver and shares are not combined | Islamweb 7609; Dar al-Ifta 19754 (owner decision, 2026-12-15) |
 | Early payment | Allowed | SeekersGuidance |
+
+**Cash and trade goods together (owner decision, 2026-12-15).** This replaces
+the earlier rule that checked them separately, whose only source was a project
+decision. Example with a nisab of 33,817: cash 20,000 and inventory 20,000,
+both held for a full hawl. Separately, each is below the nisab, so 0 was due.
+Together they are 40,000, so each pays 2.5% of its own 20,000: 500 + 500 =
+**1,000 due**. The cash and trade cards say "Counted together with … for the
+nisab" when you have both.
 
 ### Accounts
 
@@ -347,6 +361,15 @@ after reapplying the migration.
 - All wealth held on the first day of the window is treated as one lot, with
   one start date.
 - The nisab is constant across the window, using the current prices.
+- Goods bought with cash that had already reached the nisab should continue
+  that cash's hawl (https://dorar.net/feqhia/2180). The app starts a new hawl
+  for the goods, so their first due date can be later than it should be.
+- Not yet confirmed by a scholar (implemented as described, pending review):
+  - Hanbali: deducting long deferred loans (such as a mortgage) in full;
+  - counting 100% of long-term shares;
+  - Shafi'i: whether paper money should also be combined with gold (today it
+    is not);
+  - crypto treated as cash.
 - Not supported:
   - crops, livestock and rikaz (buried treasure);
   - full company zakat;
@@ -375,6 +398,12 @@ after reapplying the migration.
   - additions and early payment: https://seekersguidance.org/answers/zakat/should-zakat-be-calculated-from-the-original-investment-date-or-from-the-date-of-the-additional-contribution
   - cash nisab: https://seekersguidance.org/answers/shafii-fiqh/how-is-zakat-on-wealth-calculated-shaykh-dr-muhammad-abu-bakr-badhib/
   - early payment: https://seekersguidance.org/answers/shafii-fiqh/what-is-the-ruling-on-giving-zakat-before-its-due-time/
+- Islamweb 7609, Shafi'i valuation of trade goods (the nisab counts cash or
+  other goods joined to them): https://www.islamweb.net/ar/fatwa/7609/%D9%83%D9%8A%D9%81%D9%8A%D8%A9-%D8%AA%D9%82%D9%88%D9%8A%D9%85-%D8%B9%D8%B1%D9%88%D8%B6-%D8%A7%D9%84%D8%AA%D8%AC%D8%A7%D8%B1%D8%A9-%D9%81%D9%8A-%D8%A7%D9%84%D9%85%D8%B0%D9%87%D8%A8-%D8%A7%D9%84%D8%B4%D8%A7%D9%81%D8%B9%D9%8A
+- Dar al-Ifta 19754, cash and trade goods are combined (stated as consensus):
+  https://dar-alifta.org/ar/fatwa/details/19754
+- Dorar, goods bought with cash continue its hawl (known limit):
+  https://dorar.net/feqhia/2180
 - NZF, changes in wealth during the hawl: https://nzf.org.uk/knowledge/are-the-fluctuations-in-net-wealth-throughout-the-year-taken-into-consideration-for-zakat-payment/
 
 ## Code

@@ -103,6 +103,7 @@ en:
       next_due_date: Next due date
       due: Due
       short_of_nisab: "No zakat on %{category}: %{amount} short of nisab."
+      counted_together: "Counted together with %{others} for the nisab. Zakat is still on this card's own amount."
       completed: Money that completed its year
       open_lots: Money still completing its year
       lot_zakat: "%{value} on the due date, zakat %{zakat}"
@@ -223,6 +224,8 @@ en:
       seekersguidance_savings: SeekersGuidance (bank savings)
       seekersguidance_cash_nisab: SeekersGuidance (cash nisab)
       nzf_fluctuations: NZF (changes during the hawl)
+      islamweb_7609: Islamweb 7609 (Shafi'i valuation of trade goods)
+      dar_alifta_19754: Dar al-Ifta 19754 (cash and trade goods combined)
       zad_mushayqih: "Zad al-Mustaqni', sharh of al-Mushayqih"
       umdat_mushayqih: "'Umdat al-Fiqh, sharh of al-Mushayqih"
       hawashi_quaymi: "al-Qu'aymi, al-Hawashi al-Sabighat, pp. 204-206"
@@ -333,7 +336,8 @@ en:
           lots: New money starts its own hawl; withdrawals come from the newest money first.
           owed: Once a hawl completes, zakat stays owed at the value on the due date, even if the money is spent later. Each completed year is owed separately.
           debts: Debts you owe are not deducted.
-          no_combining: Categories are not combined; each has its own nisab and hawl.
+          cash_trade: "Cash and trade goods are counted together to reach the nisab. Each still pays zakat on its own amount, on its own hawl."
+          no_combining: Gold, silver and shares are not combined; each has its own nisab and hawl.
           jewelry: Worn, permissible jewelry is exempt; hoarded jewelry counts.
       limits_title: Assumptions and limits
       limits:
@@ -348,6 +352,9 @@ en:
         fx: A day without an exchange rate uses the latest earlier rate.
         unsupported: Not supported yet - crops, livestock, rikaz (buried treasure), full company zakat, zakat al-fitr, other madhhabs.
       madhhab_limits:
+        shafii:
+          goods_from_cash: Goods bought with cash that had already reached the nisab start a new hawl here; the ruling is that they continue the cash's hawl.
+          unconfirmed: "Not yet confirmed by a scholar: whether cash should also be combined with gold, long-term shares counted at 100%, and crypto counted as cash."
         hanbali:
           debts_timing: Debts are checked on the due date only, and deducted from the combined wealth as a whole.
           one_price: With only one metal price entered, that price sets the cash nisab.

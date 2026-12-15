@@ -37,8 +37,16 @@ class Zakat::Madhhab::Shafii
     seekersguidance_crypto: "https://seekersguidance.org/answers/halal-and-haram/is-zakat-payable-on-cryptocurrencies/",
     seekersguidance_savings: "https://seekersguidance.org/answers/zakat/how-is-zakat-calculated-on-savings-held-in-banks/",
     seekersguidance_cash_nisab: "https://seekersguidance.org/answers/shafii-fiqh/how-is-zakat-on-wealth-calculated-shaykh-dr-muhammad-abu-bakr-badhib/",
-    nzf_fluctuations: "https://nzf.org.uk/knowledge/are-the-fluctuations-in-net-wealth-throughout-the-year-taken-into-consideration-for-zakat-payment/"
+    nzf_fluctuations: "https://nzf.org.uk/knowledge/are-the-fluctuations-in-net-wealth-throughout-the-year-taken-into-consideration-for-zakat-payment/",
+    islamweb_7609: "https://www.islamweb.net/ar/fatwa/7609/%D9%83%D9%8A%D9%81%D9%8A%D8%A9-%D8%AA%D9%82%D9%88%D9%8A%D9%85-%D8%B9%D8%B1%D9%88%D8%B6-%D8%A7%D9%84%D8%AA%D8%AC%D8%A7%D8%B1%D8%A9-%D9%81%D9%8A-%D8%A7%D9%84%D9%85%D8%B0%D9%87%D8%A8-%D8%A7%D9%84%D8%B4%D8%A7%D9%81%D8%B9%D9%8A",
+    dar_alifta_19754: "https://dar-alifta.org/ar/fatwa/details/19754"
   }.freeze
+
+  # Categories whose value completes each other's nisab. Cash and trade goods
+  # do (Islamweb 7609: the Shafi'i valuation of trade goods; Dar al-Ifta
+  # 19754, stated as consensus); gold, silver and shares stay separate. Each
+  # category still owes zakat only on its own amount, on its own hawl.
+  NISAB_PARTNERS = { cash: %i[trade], trade: %i[cash] }.freeze
 
   def key = "shafii"
 
@@ -57,6 +65,12 @@ class Zakat::Madhhab::Shafii
     category.to_sym == :trade ? :end_of_hawl : :every_day
   end
 
+  # The other categories whose value counts toward this category's nisab. A
+  # madhhab with `combined_nisab?` pools every category instead.
+  def nisab_partners(category)
+    self.class::NISAB_PARTNERS.fetch(category.to_sym, [])
+  end
+
   # Debts owed by the user are never deducted (al-Jaziri, vol. 1).
   def deduct_debts? = false
 
@@ -64,7 +78,8 @@ class Zakat::Madhhab::Shafii
   def lots? = true
 
   # Engine options other madhhabs switch on (SPEC.md §8). Shafi'i keeps each
-  # category's nisab, hawl and lots separate, with gold as the cash basis.
+  # category's hawl and lots separate (only the nisab of cash and trade is
+  # shared, see `nisab_partners`), with gold as the cash basis.
   def combined_nisab? = false
   def pooled_lots? = false
   def default_nisab_basis = "gold"

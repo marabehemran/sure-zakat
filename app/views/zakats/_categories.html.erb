@@ -27,6 +27,12 @@
             <% end %>
           </dl>
 
+          <% if category.nisab_partners.any? %>
+            <p class="text-sm text-secondary mt-3" id="zakat_category_<%= category.key %>_counted_together">
+              <%= t("zakats.categories.counted_together", others: category.nisab_partners.map { |key| zakat_category_name(key) }.to_sentence) %>
+            </p>
+          <% end %>
+
           <% if category.short_of_nisab&.positive? %>
             <p class="text-sm text-secondary mt-3">
               <%= t("zakats.categories.short_of_nisab", category: zakat_category_name(category.key), amount: zakat_measure(category, category.short_of_nisab)) %>

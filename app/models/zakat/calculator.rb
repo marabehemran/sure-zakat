@@ -58,7 +58,7 @@ class Zakat::Calculator
   private
     def early_payment(categories)
       assessments = categories.reject { |category| category.status == :combined }
-      return if assessments.empty? || assessments.any? { |category| !category.nisab || !category.wealth_today || !category.value_today }
+      return if assessments.empty? || assessments.any? { |category| !category.nisab || !category.nisab_wealth || !category.value_today }
 
       assessments.select(&:meets_nisab?).sum(0.to_d) { |category| madhhab.rate * category.value_today }
     end
@@ -285,19 +285,47 @@ class Zakat::Calculator
       end
     end
 
+    # Each category keeps its own hawl, lots and amount. The nisab check also
+    # counts the categories the madhhab joins to it (Shafi'i cash and trade).
     def money_category(key, members)
       values = sum_series(members.map { |account| money_series(account)[:values] })
       rule = madhhab.nisab_rule(key)
       flows = sum_series(members.map { |account| money_series(account)[:flows] }) if rule == :every_day && madhhab.lots?
+      partner_keys = madhhab.nisab_partners(key).select { |partner| members(partner).any? }
+      partners = partner_keys.flat_map { |partner| members(partner) }
+      nisab_values = joint_nisab_values(values, partners) if partners.any? && money_nisab
 
       outcome = Zakat::HawlTracker.new(
-        dates: dates, values: values, flows: flows, nisab: money_nisab, rule: rule,
+        dates: dates, values: values, nisab_values: nisab_values, flows: flows, nisab: money_nisab, rule: rule,
         hawl_start_date: rule == :every_day ? profile.hawl_start_date : nil
       ).outcome
 
       outcome = outcome.with(status: missing_price_status(basis_metals)) unless money_nisab
-      check_coverage(outcome, members)
-      build_category(key, :money, money_nisab, values.last, values.last, outcome)
+      check_coverage(outcome, missing_from(outcome, members, partners, values, nisab_values))
+      build_category(key, :money, money_nisab, values.last, values.last, outcome,
+                     nisab_wealth: (nisab_values || values).last, nisab_partners: partner_keys)
+    end
+
+    # The category's own value when it meets the nisab alone, so an unknown
+    # partner value cannot hide a known obligation; otherwise its value plus
+    # the partners', or nil when a partner's value is unknown.
+    def joint_nisab_values(own, partners)
+      others = sum_series(partners.map { |account| value_series(account) })
+      own.zip(others).map do |mine, theirs|
+        next if mine.nil?
+        next mine if madhhab.meets_nisab?(mine, money_nisab)
+
+        mine + theirs if theirs
+      end
+    end
+
+    # A check blocked only by a partner's unknown value is that partner's
+    # missing rate, not the category's own.
+    def missing_from(outcome, members, partners, values, nisab_values)
+      index = outcome.missing_index
+      return members unless index && nisab_values && nisab_values[index].nil? && values[index]
+
+      partners
     end
 
     # Gold and silver: nisab in pure grams, zakat on the money value. An
@@ -342,10 +370,11 @@ class Zakat::Calculator
 
     # Due is the sum over every completed hawl, each at its value on its due
     # date.
-    def build_category(key, unit, nisab, wealth_today, value_today, outcome)
+    def build_category(key, unit, nisab, wealth_today, value_today, outcome, nisab_wealth: wealth_today, nisab_partners: [])
       Zakat::Result::Category.new(
         key: key, unit: unit, nisab: nisab, nisab_rule: madhhab.nisab_rule(key),
         wealth_today: wealth_today, value_today: value_today, status: outcome.status,
+        nisab_wealth: nisab_wealth, nisab_partners: nisab_partners,
         hawl_start: outcome.hawl_start, due_date: outcome.due_date, broke_on: outcome.broke_on,
         lots: outcome.lots, completed: outcome.completed,
         start_unknown: outcome.start_unknown, due_date_estimated: outcome.due_date_estimated,

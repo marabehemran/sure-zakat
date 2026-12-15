@@ -260,6 +260,16 @@ class Zakat::Madhhab::ShafiiTest < ActiveSupport::TestCase
     assert_equal :end_of_hawl, @rules.nisab_rule("trade")
   end
 
+  test "cash and trade goods complete each other's nisab; gold, silver and shares stay separate" do
+    assert_equal [ :trade ], @rules.nisab_partners(:cash)
+    assert_equal [ :cash ], @rules.nisab_partners("trade")
+    %i[gold silver shares].each do |category|
+      assert_empty @rules.nisab_partners(category), "#{category} keeps its own nisab"
+    end
+    assert @rules.source_urls(:islamweb_7609).first.start_with?("https://www.islamweb.net/ar/fatwa/7609/")
+    assert_includes @rules.source_urls(:dar_alifta_19754), "https://dar-alifta.org/ar/fatwa/details/19754"
+  end
+
   test "rate is 2.5% and new money gets its own hawl" do
     assert_equal BigDecimal("0.025"), @rules.rate
     assert @rules.lots?

@@ -188,6 +188,23 @@ class Zakat::HawlTrackerTest < ActiveSupport::TestCase
     assert_equal [ 1500 ], outcome.completed.map(&:amount)
   end
 
+  test "trade: the nisab check on the due date uses nisab_values, zakat stays on its own value" do
+    start = @dates[200]
+    due_index = @dates.index(Zakat::HijriDate.anniversary(start))
+    values = [ 0 ] * 200 + [ 600 ] * 600
+    nisab_values = values.map { |value| value + 500 }
+    outcome = track(values: values, nisab_values: nisab_values, rule: :end_of_hawl)
+
+    assert_equal :due, outcome.status
+    assert_equal [ 600 ], outcome.completed.map(&:amount)
+    assert_equal :in_hawl, track(values: values, rule: :end_of_hawl).status, "600 alone is below nisab"
+
+    nisab_values[due_index] = nil
+    missing = track(values: values, nisab_values: nisab_values, rule: :end_of_hawl)
+    assert_equal :fx_missing, missing.status
+    assert_equal due_index, missing.missing_index
+  end
+
   test "trade: no stock today means no hawl" do
     assert_equal :empty, track(values: [ 0 ] * 600 + [ 1500 ] * 199 + [ 0 ], rule: :end_of_hawl).status
   end
@@ -332,7 +349,8 @@ class Zakat::HawlTrackerTest < ActiveSupport::TestCase
       end
     end
 
-    def track(values:, flows: nil, rule: :every_day, hawl_start_date: nil)
-      Zakat::HawlTracker.new(dates: @dates, values: values, flows: flows, nisab: NISAB, rule: rule, hawl_start_date: hawl_start_date).outcome
+    def track(values:, flows: nil, rule: :every_day, hawl_start_date: nil, nisab_values: nil)
+      Zakat::HawlTracker.new(dates: @dates, values: values, flows: flows, nisab: NISAB, rule: rule,
+                             hawl_start_date: hawl_start_date, nisab_values: nisab_values).outcome
     end
 end

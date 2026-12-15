@@ -6,7 +6,8 @@
 #
 # `values` is the category wealth W in money, one entry per day of `dates`
 # (contiguous days ending today). `nisab_values` is what is compared with the
-# nisab: the same money, or pure grams for gold and silver. `flows` is money
+# nisab: the same money, the money of categories counted together (Shafi'i
+# cash and trade goods), or pure grams for gold and silver. `flows` is money
 # that came in (positive) or went out (negative) each day, as opposed to price
 # and FX moves; without flows the category is one lot.
 class Zakat::HawlTracker
@@ -117,7 +118,9 @@ class Zakat::HawlTracker
     end
 
     # Trade goods: a hawl runs from the first day with stock after a day with
-    # none, and nisab is checked only on each anniversary of that first day.
+    # none, and nisab is checked only on each anniversary of that first day,
+    # against `nisab_values` (which may add other wealth); zakat is on the
+    # stock's own value.
     # Stock held on the first window day has an unknown start; the user's hawl
     # start date does not apply to trade, so its dates stay estimates.
     def end_of_hawl_outcome
@@ -136,9 +139,9 @@ class Zakat::HawlTracker
         hawl ||= new_hawl(date).merge(start_unknown: index.zero?)
         next unless hawl[:due] == date
 
-        return missing(index) if values[index].nil?
+        return missing(index) if values[index].nil? || nisab_values[index].nil?
 
-        if values[index] >= nisab
+        if nisab_values[index] >= nisab
           completed << Zakat::Lot.new(start_date: hawl[:start], amount: values[index], due_date: date)
           start_unknown = true if hawl[:start_unknown]
         end

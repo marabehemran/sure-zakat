@@ -404,6 +404,26 @@ class ZakatsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#zakat_status", text: I18n.t("zakats.summary.states.below_nisab")
   end
 
+  test "cash and trade below nisab alone but above together: the page never says below nisab" do
+    @account.balances.first.update!(date: 100.days.ago.to_date, balance: 5000, start_cash_balance: 5000)
+    get zakat_path
+    assert_select "#zakat_category_cash", text: /Counted together with/, count: 0
+
+    stock = @user.family.accounts.create!(owner: @user, name: "Shop stock", balance: 0, currency: "USD",
+                                          accountable: OtherAsset.new(subtype: "inventory"))
+    Balance.create!(account: stock, date: 100.days.ago.to_date, currency: "USD", balance: 5000, start_cash_balance: 5000)
+    get zakat_path
+
+    assert_select "#zakat_status", text: I18n.t("zakats.summary.states.in_hawl")
+    assert_select "#zakat_category_cash", text: /Counted together with Trade goods for the nisab/
+    assert_select "#zakat_category_trade", text: /Counted together with Cash for the nisab/
+    %w[cash trade].each do |key|
+      assert_select "#zakat_category_#{key}", text: /short of nisab/, count: 0
+      assert_select "#zakat_category_#{key}", text: /Below nisab/, count: 0
+    end
+    assert_select "#zakat_early_payment", text: /\$250\.00/
+  end
+
   test "summary state: due known but remaining unknown never implies zero" do
     create_transaction(account: @account, amount: 100, currency: "ILS", category: Category.find_or_create_zakat!(@user.family))
     get zakat_path

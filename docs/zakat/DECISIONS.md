@@ -22,6 +22,9 @@ that change results.
 | R7 | Users with no accounts still see the page, with an empty state. **(owner)** | `zakats/show` |
 | R8 | Cash, gold, silver and shares work like trade goods: once a hawl completes, zakat stays owed at the value on the due date, even if the money is spent later. **(owner)** | `HawlTracker#every_day_outcome` |
 | R9 | Each completed year is owed separately; recorded Zakat category payments are subtracted. **(owner)** | `Calculator#result`, `#paid_from` |
+| R10 | Supersedes the Shafi'i "no combining" rule for cash and trade goods (`shafii.md` §2, sourced only as a project decision). Shafi'i cash and trade goods complete each other's nisab: the check compares cash + trade value. Each category still owes zakat only on its own amount and keeps its own hawl, lots, due dates and nisab timing (cash every day, trade at the end of its hawl). Gold, silver and long-term shares stay separate; Hanbali is unchanged. A category that meets the nisab alone is never blocked by an unknown partner value; one that needs it is unavailable, not zero. Sources: Islamweb 7609 (Shafi'i valuation of trade goods), Dar al-Ifta 19754 (stated as consensus). Example: nisab 33,817, cash 20,000 + inventory 20,000 for a full hawl → was 0, now 1,000. **(owner, 2026-12-15)** | `Shafii#nisab_partners`, `Calculator#money_category`, `HawlTracker#end_of_hawl_outcome` |
+
+Known limits recorded with R10, not implemented: goods bought with cash that had already reached the nisab should continue that cash's hawl (https://dorar.net/feqhia/2180), but the app starts a new hawl for them. Not yet confirmed by a scholar: deducting long deferred loans in full (Hanbali), counting 100% of long-term shares, combining paper money with gold (Shafi'i), and crypto as cash.
 
 ## Technical decisions
 

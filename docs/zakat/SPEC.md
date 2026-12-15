@@ -128,6 +128,7 @@ For each zakatable account `a` and each day `d` in the window:
 - Money categories (`cash`, `trade`, `shares`): `N = gold_nisab_grams × gold_price_per_gram`, or `silver_nisab_grams × silver_price_per_gram` when the basis is silver. N is constant across the window (documented limit).
 - `gold` and `silver`: the madhhab's nisab in pure grams.
 - The gram values and the default basis come from the madhhab file §2.
+- **Shared nisab between categories.** A madhhab can join money categories for the nisab check only, with `nisab_partners(category)`. The value compared with the nisab is then the category's own value plus its partners' values that day; the category's hawl, lots and amounts stay its own, and each keeps its own `nisab_rule` timing. A category that meets the nisab alone ignores its partners, so an unknown partner value never blocks it. When it needs a partner whose value is unknown, the check is unavailable (never zero) and the FX warning names the partner's currency. The calculator passes the joint values to `Zakat::HawlTracker` as `nisab_values` (used by both `:every_day` and `:end_of_hawl`). Shafi'i joins `cash` and `trade` (`madhhabs/shafii.md` §3.1).
 
 ### 6.3 Hawl start
 Depends on `nisab_rule(category)`:
@@ -263,6 +264,7 @@ docs/zakat.md                         # rules, sources, assumptions, limits (req
 - `percent_for(account, setting, date)`
 - `ruling_for(account, setting, date:)` (category, percent, rule key, source key, notes)
 - `nisab_rule(category)`, either `:every_day` or `:end_of_hawl`
+- `nisab_partners(category)`, the categories whose value counts toward this category's nisab (§6.2); none by default
 - `nisab_grams(category)`, `money_nisab(basis:, gold_price_per_gram:, silver_price_per_gram:)`, `rate`
 - `deduct_debts?`
 - `lots?`
@@ -330,6 +332,14 @@ The numbers are shared across files: the tests below are engine tests that hold 
 - historical metal prices;
 - moon sighting.
 
+**Not yet confirmed by a scholar** (implemented as described, pending review):
+- Hanbali: deducting long deferred loans (such as a mortgage) in full;
+- counting 100% of long-term shares;
+- Shafi'i: whether paper money should also be combined with gold;
+- crypto treated as cash.
+
+**Known limit:** goods bought with cash that had already reached the nisab should continue that cash's hawl (https://dorar.net/feqhia/2180). The engine starts a new hawl for the goods.
+
 **Sources:** each madhhab file §12 lists its own.
 
 ---
@@ -348,4 +358,5 @@ These are recorded in `docs/zakat.md` ("Decisions made during the build"). They 
 - Payments count from the start of the earliest hawl still owed or running, but never from before the window start.
 - A `hawl_start_date` older than the window is trusted for the time before the window: balances before the window are not checked for breaks.
 - All wealth held on the first window day is treated as one lot, with one start date.
+- Shafi'i cash and trade goods share the nisab check only; amounts, hawls and lots stay per category (owner, 2026-12-15; DECISIONS R10).
 - All three roles count new assignments. Only the migration assigns unresolved to ambiguous old matches. Names never identify payments at runtime. See [upgrade and UUID reconciliation](../zakat.md#payment-category-identity-and-upgrades).
