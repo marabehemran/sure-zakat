@@ -17,6 +17,7 @@ class TransactionsController < ApplicationController
     prefill_params_from_duplicate!
     super
     apply_duplicate_attributes!
+    prefill_category!
     set_new_transaction_form_options
   end
 
@@ -666,6 +667,14 @@ class TransactionsController < ApplicationController
         merchant_id: duplicate_source.entryable.merchant_id
       )
       @entry.entryable.tag_ids = duplicate_source.entryable.tag_ids
+    end
+
+    # A link can preselect one of the family's categories (the Zakat page's
+    # "Record a payment"). Unknown or foreign ids are ignored.
+    def prefill_category!
+      return if duplicate_source || params[:category_id].blank?
+
+      @entry.entryable.category_id = Current.family.categories.find_by(id: params[:category_id])&.id
     end
 
     def set_entry_for_unlock

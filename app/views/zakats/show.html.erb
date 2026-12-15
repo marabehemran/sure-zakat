@@ -1,23 +1,40 @@
 <% content_for :page_title, t(".title") %>
 
 <div class="@container space-y-8 pb-6 lg:pb-12">
-  <header>
-    <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
-    <p class="text-sm text-secondary mt-1"><%= t(".subtitle.#{@madhhab.key}") %></p>
+  <header class="flex flex-wrap items-start justify-between gap-2">
+    <div>
+      <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
+      <p class="text-sm text-secondary mt-1"><%= t(".subtitle.#{@madhhab.key}") %></p>
+    </div>
+    <%= render DS::Link.new(text: t(".settings_link"), icon: "settings", href: "#zakat_settings", variant: :default, size: :sm) %>
   </header>
 
-  <% if @prices.status != :manual %>
+  <% summary = @result.show_summary? && !(@result.line_items.empty? && @result.liabilities.empty?) %>
+  <% fresh_prices = @prices.status == :fresh %>
+  <% if @prices.status != :manual && !fresh_prices %>
     <%= render "metal_prices", prices: @prices %>
   <% end %>
   <%= render "alerts", result: @result, syncing: @syncing %>
+  <% if fresh_prices && !summary %>
+    <%= render "fresh_prices", prices: @prices %>
+  <% end %>
 
   <% if @result.line_items.empty? && @result.liabilities.empty? %>
     <%= render DS::EmptyState.new(icon: "hand-coins", title: t(".empty.title"), description: t(".empty.description")) %>
   <% else %>
-    <%= render "summary", result: @result if @result.due %>
-    <%= render "early_payment", result: @result, madhhab: @madhhab if @result.early_payment %>
-    <%= render "categories", result: @result, madhhab: @madhhab %>
-    <%= render "explanation", result: @result, madhhab: @madhhab %>
+    <%= render "summary", result: @result, madhhab: @madhhab, payment_category: @payment_category,
+                          prices: (@prices if fresh_prices) if summary %>
+
+    <section class="space-y-6" aria-labelledby="zakat_why_heading">
+      <div>
+        <h2 id="zakat_why_heading" class="text-lg font-medium text-primary"><%= t(".why.title") %></h2>
+        <p class="text-sm text-secondary"><%= t(".why.subtitle") %></p>
+      </div>
+      <%= render "categories", result: @result, madhhab: @madhhab %>
+      <%= render "explanation", result: @result, madhhab: @madhhab %>
+    </section>
+
+    <%= render "early_payment", result: @result, madhhab: @madhhab if @result.early_payment&.positive? %>
     <%= render "monthly", result: @result if @result.monthly.any? %>
   <% end %>
 

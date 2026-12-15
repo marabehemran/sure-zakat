@@ -1,0 +1,26 @@
+<%# locals: (prices:) %>
+
+<div role="status" class="space-y-1 text-sm" id="zakat_fresh_prices">
+  <div class="flex items-center gap-2 text-secondary">
+    <%= render ProviderLogo.new(provider_key: :metals_dev, class_name: "w-5 h-5 rounded-full") %>
+    <span><%= t("zakats.metal_prices.compact") %></span>
+  </div>
+  <%= render DS::Disclosure.new(variant: :inline) do |disclosure| %>
+    <% disclosure.with_summary_content do %>
+      <span class="inline-flex items-center gap-1 text-link underline underline-offset-2">
+        <%= icon "chevron-right", size: "sm", class: "[details[open]>summary_&]:rotate-90 motion-safe:transition-transform" %>
+        <%= t("zakats.metal_prices.details") %>
+      </span>
+    <% end %>
+    <div class="space-y-1 text-secondary">
+      <p><%= t("zakats.metal_prices.source", currency: prices.currency) %></p>
+      <% %i[gold silver].each do |metal| %>
+        <p><%= t("zakats.settings.#{metal}_price") %> · <span class="tabular-nums"><%= number_with_precision(prices.price_per_gram(metal), precision: 4) %></span></p>
+      <% end %>
+      <% if prices.updated_at %>
+        <p><time datetime="<%= prices.updated_at.iso8601 %>"><%= t("zakats.metal_prices.updated", time: l(prices.updated_at, format: :long), zone: prices.updated_at.zone) %></time></p>
+      <% end %>
+    </div>
+  <% end %>
+  <p class="text-xs text-secondary"><%= t("zakats.metal_prices.history_short") %></p>
+</div>

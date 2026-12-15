@@ -53,6 +53,15 @@ module ZakatsHelper
       purpose: t("zakats.alerts.fx_purpose.#{gap[:purpose]}"))
   end
 
+  # The summary headline, with the amount where it is known.
+  def zakat_summary_sentence(result)
+    state = result.summary_state
+    amount = { remaining: result.remaining, paid_up: result.due, remaining_unknown: result.due }[state]
+    return t("zakats.summary.states.#{state}") unless amount
+
+    t("zakats.summary.states.#{state}_html", amount: tag.span(zakat_money(amount), class: "privacy-sensitive tabular-nums"))
+  end
+
   def zakat_status_pill(category)
     tone = case category.status
     when :due then :warning

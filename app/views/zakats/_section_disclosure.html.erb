@@ -1,0 +1,14 @@
+<%# locals: (title:, id:) %>
+
+<%# A closed card section whose summary is a real h2, so the page outline stays in order. %>
+<%= render DS::Disclosure.new(variant: :card, id: id) do |disclosure| %>
+  <% disclosure.with_summary_content do %>
+    <div class="flex items-center justify-between gap-3">
+      <h2 class="text-base font-medium text-primary"><%= title %></h2>
+      <%= icon "chevron-down", class: "[details[open]>summary_&]:rotate-180 motion-safe:transition-transform motion-safe:duration-150" %>
+    </div>
+  <% end %>
+  <div class="pt-3 space-y-3">
+    <%= yield %>
+  </div>
+<% end %>

@@ -9,9 +9,15 @@ The full specification is in [`docs/zakat/SPEC.md`](zakat/SPEC.md).
 
 ## What the page shows
 
-- **Summary:** due now, paid (transactions in the "Zakat" category), remaining
-  and any advance credit. Also the cash nisab (minimum threshold) with today's
-  cash, and the next due date in Gregorian and Hijri.
+- **Summary:** one plain sentence for the current state (zakat left to pay,
+  fully paid, nothing due yet, below the nisab, no zakatable accounts, or
+  remaining unknown), then due now − paid so far (transactions in the Zakat
+  payment category) = remaining, and any advance credit. A "Record a payment"
+  link opens a new expense, with the payment category preselected once it
+  exists. Also the cash nisab (minimum threshold) with
+  today's cash and, in automatic mode, the current metal prices; and the next
+  due date in Gregorian and Hijri with about how much falls due then at
+  today's value (before debts for Hanbali).
 - **Alerts:**
   - balances still syncing;
   - a gold or silver price is missing;
@@ -20,13 +26,15 @@ The full specification is in [`docs/zakat/SPEC.md`](zakat/SPEC.md).
   - a missing exchange rate;
   - money collected from an insolvent debtor (pay the past years on it).
 - **Categories:** cash, gold, silver, trade goods and shares. Each has its own
-  nisab, status, hawl start and next due date, plus its completed years and
-  running lots.
-- **How we calculated it:** one row per account. It shows the balance, FX rate,
-  category, rule, percent counted, zakatable amount and source link. Debts are
-  listed separately as "not deducted (Shafi'i)".
-- **Early payment estimate** uses today's balances. Outstanding obligations and recorded payments are calculated separately.
-- **Monthly breakdown:** the last 12 months. For each month: wealth per category
+  nisab, status, hawl start and next due date, plus the money that completed
+  its year and the money still completing its year.
+- **Why this amount? / Account by account:** one row per account. It shows the
+  account with its category underneath, the balance, the rule with its source
+  link underneath, percent counted and
+  zakatable amount; the FX rate column appears only when an account uses
+  another currency. Debts are listed separately as "not deducted (Shafi'i)".
+- **Early payment estimate** (closed by default, hidden when zero) uses today's balances. It is optional and is not added to the remaining amount. Outstanding obligations and recorded payments are calculated separately.
+- **Monthly breakdown** (closed by default): the last 12 months. For each month: wealth per category
   at month end, zakat for years completed in that month, and payments.
 - **Settings:**
   - gold and silver prices per gram, their currency, the nisab basis and an
@@ -326,6 +334,11 @@ after reapplying the migration.
 ## Limits and what is not supported
 
 - Only the last three Hijri years are checked.
+- Money is tracked per category, not per account. If money leaves one account
+  and unrelated money enters another on the same day, the two cancel out, so
+  new income can look like older money. If a transfer leaves one account and
+  arrives in another on a different day, the arriving amount can look like new
+  money and start its own hawl. The engine does not read transfer links.
 - A hawl start date older than the window is trusted for the time before the
   window: the app cannot see older balances, so it cannot check for a break
   there.
@@ -379,7 +392,7 @@ after reapplying the migration.
 ## Demo flow (5 minutes)
 
 1. Open **Zakat** in the sidebar. Enter today's gold price and explain the
-   numbers and the "How we calculated it" table.
+   numbers and the "Account by account" table.
 2. Add a backdated deposit to a checking account. After the sync, the result
    changes.
 3. Edit the jewelry account and set its asset type to "Worn jewelry". It

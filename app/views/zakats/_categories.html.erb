@@ -1,11 +1,10 @@
 <%# locals: (result:, madhhab:) %>
 
-<section class="space-y-3">
-  <h2 class="text-lg font-medium text-primary"><%= t("zakats.categories.title") %></h2>
+<section class="space-y-3" aria-label="<%= t("zakats.categories.title") %>">
   <% if result.categories.empty? %>
     <p class="text-sm text-secondary"><%= t("zakats.categories.none") %></p>
   <% else %>
-    <div class="grid grid-cols-1 @3xl:grid-cols-2 gap-3">
+    <div class="<%= class_names("grid grid-cols-1 gap-3", "@3xl:grid-cols-2" => result.categories.many?) %>">
       <% result.categories.each do |category| %>
         <%= render DS::Card.new(id: "zakat_category_#{category.key}") do %>
           <div class="flex items-center justify-between gap-2">
@@ -36,9 +35,9 @@
 
           <% if category.completed.any? %>
             <h4 class="text-sm font-medium text-primary mt-4"><%= t("zakats.categories.completed") %></h4>
-            <ul class="mt-1 space-y-1 text-sm">
+            <ul class="mt-1 space-y-2 text-sm">
               <% category.completed.each do |lot| %>
-                <li class="flex justify-between gap-4">
+                <li class="flex flex-col">
                   <span class="text-secondary"><%= zakat_dates(lot.due_date) %></span>
                   <span class="text-primary tabular-nums privacy-sensitive">
                     <%= t("zakats.categories.lot_zakat", value: zakat_money(lot.amount), zakat: zakat_money(lot.amount * madhhab.rate)) %>
@@ -50,9 +49,9 @@
 
           <% if category.lots.any? %>
             <h4 class="text-sm font-medium text-primary mt-4"><%= t("zakats.categories.open_lots") %></h4>
-            <ul class="mt-1 space-y-1 text-sm">
+            <ul class="mt-1 space-y-2 text-sm">
               <% category.lots.each do |lot| %>
-                <li class="flex justify-between gap-4">
+                <li class="flex flex-col">
                   <span class="text-secondary"><%= t("zakats.categories.lot_dates", start: format_date(lot.start_date), due: zakat_dates(lot.due_date)) %></span>
                   <span class="text-primary tabular-nums privacy-sensitive">
                     <%= t("zakats.categories.lot_estimate", value: zakat_money(lot.amount), zakat: zakat_money(lot.amount * madhhab.rate)) %>

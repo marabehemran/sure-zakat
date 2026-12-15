@@ -7,6 +7,9 @@ class ZakatsController < ApplicationController
     @madhhab = Zakat::Madhhab.for(@profile.madhhab)
     @settings = @profile.persisted? ? @profile.account_settings.index_by(&:account_id) : {}
     @syncing = calculator.balances_updating?
+    # Read only: rendering never creates the payment category.
+    @payment_category = Current.family.categories.find_by(zakat_role: "primary")
+    @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("zakats.show.title"), nil ] ]
   end
 
   def update

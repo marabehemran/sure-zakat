@@ -1781,6 +1781,21 @@ end
     assert_select "input[type='hidden'][name='entry[entryable_attributes][merchant_id]']"
   end
 
+  test "new preselects a family category from category_id and ignores another family's" do
+    category = @user.family.categories.create!(name: "Alms paid", color: "#123456", lucide_icon: "hand-coins")
+    field = "input[type='hidden'][name='entry[entryable_attributes][category_id]']"
+
+    get new_transaction_url(nature: "outflow", category_id: category.id)
+    assert_response :success
+    assert_select "#{field}[value=?]", category.id
+    assert_select "input[type='hidden'][name='entry[nature]'][value='outflow']"
+
+    other = families(:empty).categories.create!(name: "Other family", color: "#123456", lucide_icon: "shapes")
+    get new_transaction_url(category_id: other.id)
+    assert_response :success
+    assert_select "#{field}[value=?]", other.id, count: 0
+  end
+
   test "new with invalid duplicate_entry_id renders empty form" do
     get new_transaction_url(duplicate_entry_id: -1)
     assert_response :success

@@ -344,4 +344,139 @@ class ZakatsControllerTest < ActionDispatch::IntegrationTest
     get zakat_path
     assert_select "input[name='zakat_profile[hawl_start_date]'][max='#{Date.current.iso8601}']"
   end
+
+  test "summary state: zakat left to pay" do
+    get zakat_path
+
+    assert_select "#zakat_status", text: "You still have $250.00 left to pay."
+    assert_select "#zakat_status .privacy-sensitive", text: "$250.00"
+    assert_select "#zakat_record_payment a.bg-inverse"
+  end
+
+  test "summary state: completed years fully paid" do
+    create_transaction(account: @account, amount: 250, category: Category.find_or_create_zakat!(@user.family))
+    get zakat_path
+
+    assert_select "#zakat_status", text: "Your zakat for completed years ($250.00) is fully paid."
+    assert_select "#zakat_remaining", text: "$0.00"
+    assert_select "#zakat_record_payment a.bg-inverse", count: 0
+  end
+
+  test "summary state: nothing due yet while the hawl runs" do
+    @account.balances.first.update!(date: 100.days.ago.to_date)
+    get zakat_path
+
+    assert_select "#zakat_status", text: I18n.t("zakats.summary.states.in_hawl")
+    assert_select "#zakat_due", text: "$0.00"
+  end
+
+  test "summary state: nothing due below the nisab" do
+    @account.balances.first.update!(balance: 1000, start_cash_balance: 1000)
+    get zakat_path
+
+    assert_select "#zakat_status", text: I18n.t("zakats.summary.states.below_nisab")
+  end
+
+  test "summary state: due known but remaining unknown never implies zero" do
+    create_transaction(account: @account, amount: 100, currency: "ILS", category: Category.find_or_create_zakat!(@user.family))
+    get zakat_path
+
+    assert_select "#zakat_status", text: "$250.00 is due, but we can't work out yet how much is left to pay."
+    assert_select "#zakat_due", text: "$250.00"
+    assert_select "#zakat_remaining", text: "-"
+  end
+
+  test "record a payment opens a new outflow with the renamed payment category and no amount" do
+    category = Category.find_or_create_zakat!(@user.family)
+    category.update!(name: "Sadaqah fund")
+    get zakat_path
+
+    link = css_select("#zakat_record_payment a").sole
+    query = Rack::Utils.parse_query(URI.parse(link["href"]).query)
+    assert_equal new_transaction_path, URI.parse(link["href"]).path
+    assert_equal({ "nature" => "outflow", "category_id" => category.id }, query)
+    assert_equal "modal", link["data-turbo-frame"]
+    assert_select "#zakat_record_payment", text: /Sadaqah fund/
+  end
+
+  test "without a payment category the page shows a hint and creates none" do
+    assert_no_difference -> { @user.family.categories.count } do
+      get zakat_path
+    end
+
+    assert_response :success
+    link = css_select("#zakat_record_payment a").sole
+    assert_equal({ "nature" => "outflow" }, Rack::Utils.parse_query(URI.parse(link["href"]).query))
+    assert_select "#zakat_record_payment", text: /#{Regexp.escape(I18n.t("zakats.summary.no_payment_category"))}/
+  end
+
+  test "the next due date shows about how much falls due then" do
+    get zakat_path
+
+    assert_select "#zakat_next_amount", text: "About $250.00 at today's value"
+  end
+
+  test "the Hanbali next amount is labeled before debts" do
+    @profile.update!(madhhab: "hanbali")
+    get zakat_path
+
+    assert_select "#zakat_next_amount", text: /before debts/
+  end
+
+  test "summary state: no zakatable accounts" do
+    @user.family.accounts.update_all(status: "disabled")
+    @user.family.accounts.create!(owner: @user, name: "Family home", balance: 0, currency: "USD",
+                                  accountable: Property.new(subtype: "single_family_home"))
+    get zakat_path
+
+    assert_response :success
+    assert_select "#zakat_status", text: I18n.t("zakats.summary.states.nothing_zakatable")
+    assert_select "#zakat_due, #zakat_remaining", count: 0
+  end
+
+  test "each rule shows its source link in the same cell, with no separate source column" do
+    url = Zakat::Madhhab::Shafii::SOURCES[:seekersguidance_savings]
+    get zakat_path
+
+    assert_select "#zakat_explanation td", text: /Cash and deposits count in full/ do
+      assert_select "a[href='#{url}']"
+    end
+    assert_select "#zakat_explanation th", text: /Source/i, count: 0
+    assert_select "#zakat_liabilities td", text: /Not deducted/ do
+      assert_select "a", minimum: 1
+    end
+  end
+
+  test "the FX column shows only when an account uses another currency, and a missing rate still shows" do
+    get zakat_path
+    assert_select "#zakat_explanation th", text: /FX rate/i, count: 0
+
+    euro = @user.family.accounts.create!(owner: @user, name: "Euro savings", balance: 0, currency: "EUR",
+                                         accountable: Depository.new(subtype: "savings"))
+    Balance.create!(account: euro, date: 10.days.ago.to_date, currency: "EUR", balance: 100, start_cash_balance: 100)
+    get zakat_path
+
+    assert_select "#zakat_explanation th", text: /FX rate/i
+    assert_select "#zakat_explanation tr", text: /Euro savings/ do
+      assert_select "td", text: "-"
+      assert_select "td", text: /No exchange rate found/
+    end
+  end
+
+  test "early payment, monthly breakdown and rules start closed" do
+    get zakat_path
+
+    %w[zakat_early_payment zakat_monthly_section zakat_rules].each do |id|
+      assert_select "details##{id}"
+      assert_select "details##{id}[open]", count: 0
+      assert_select "details##{id} > summary h2"
+    end
+  end
+
+  test "the breadcrumb says Zakat" do
+    get zakat_path
+
+    assert_select "[data-breadcrumbs]", text: /Zakat/
+    assert_select "[data-breadcrumbs]", text: /Zakats/, count: 0
+  end
 end

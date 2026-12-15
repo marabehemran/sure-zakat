@@ -1,13 +1,11 @@
 <%# locals: (result:, madhhab:) %>
 
-<%= render DS::Card.new do %>
-  <div class="flex items-start gap-3">
-    <%= icon "hand-coins", class: "mt-0.5" %>
-    <div class="space-y-1">
-      <h2 class="text-base font-medium text-primary"><%= t("zakats.early_payment.title") %></h2>
-      <p class="text-sm text-secondary"><%= t("zakats.early_payment.description.#{madhhab.key}") %></p>
-      <p class="text-sm text-secondary"><%= t(result.complete? ? "zakats.early_payment.scope" : "zakats.early_payment.incomplete") %></p>
-      <p class="text-xl font-medium text-primary tabular-nums privacy-sensitive"><%= zakat_money(result.early_payment) %></p>
-    </div>
-  </div>
+<%= render layout: "zakats/section_disclosure", locals: { title: t("zakats.early_payment.title"), id: "zakat_early_payment" } do %>
+  <p class="text-sm text-primary"><%= t("zakats.early_payment.optional") %></p>
+  <p class="text-sm text-secondary"><%= t("zakats.early_payment.description.#{madhhab.key}") %></p>
+  <p class="text-sm text-secondary"><%= t(result.complete? ? "zakats.early_payment.scope" : "zakats.early_payment.incomplete") %></p>
+  <dl class="flex justify-between items-baseline gap-2 text-sm">
+    <dt class="text-secondary"><%= t("zakats.early_payment.amount") %></dt>
+    <dd class="text-xl font-medium text-primary tabular-nums privacy-sensitive"><%= zakat_money(result.early_payment) %></dd>
+  </dl>
 <% end %>

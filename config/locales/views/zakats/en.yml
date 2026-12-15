@@ -32,6 +32,10 @@ en:
       grams: "%{grams} g"
       none: "-"
       no_source: No source
+      settings_link: Settings
+      why:
+        title: Why this amount?
+        subtitle: Each category first, then each account, with the rule and source we used.
       empty:
         title: No accounts yet
         description: Add accounts to see your expected zakat here.
@@ -39,27 +43,44 @@ en:
       label: Zakat summary
       remaining: Remaining to pay
       due: Due now
-      paid: Paid (Zakat category)
-      advance_credit: Advance credit
+      paid: Paid so far
+      advance_credit: Advance credit (paid more than due)
+      states:
+        remaining_html: "You still have %{amount} left to pay."
+        paid_up_html: "Your zakat for completed years (%{amount}) is fully paid."
+        in_hawl: Nothing is due yet. Your money is still completing its hawl (one lunar year).
+        below_nisab: Nothing is due. Your wealth is below the nisab (the minimum amount for zakat).
+        nothing_zakatable: Nothing is due. None of your accounts is zakatable.
+        remaining_unknown_html: "%{amount} is due, but we can't work out yet how much is left to pay."
+      payments_note: Payments are taken from the total due, not from a particular year.
+      record_payment: Record a payment
+      payment_category_hint: "Use the category “%{category}” so the payment counts here."
+      no_payment_category: Save your Zakat settings once to create the payment category, then use it for zakat payments.
       cash_nisab: Cash nisab (minimum threshold)
+      nisab_hint: Zakat is due only on wealth at or above this amount.
       cash_today: "Your cash today: %{amount}"
       enter_price: Enter today's gold or silver price below to compute the cash nisab.
       nearest_due_date: Next due date
       no_hawl: No hawl (one lunar year) is running.
       estimated: Estimated
       estimated_hint: This wealth is older than the period we check, so this date is an estimate.
+      next_amount: "About %{amount} at today's value"
+      next_amount_before_debts: "About %{amount} at today's value, before debts"
     metal_prices:
       source: "Metals.Dev · %{currency} per gram"
-      fresh: Current automatic prices
       updated: "Last successful update: %{time} %{zone}"
       stale: Automatic prices are over 12 hours old.
       unavailable: Automatic prices are not available yet.
       unsupported: "Automatic prices are unavailable for %{currency}."
       fallback: Using saved manual prices where available. Check the manual amounts and currency before relying on this calculation.
       settings: Review price settings
-      history: Current prices also apply to earlier years. Past amounts may change with each refresh.
+      compact: Prices update automatically (Metals.Dev).
+      details: Price details
+      history_short: Past amounts can change when prices change.
     early_payment:
-      title: Early payment estimate based on today’s balances
+      title: Thinking of paying early?
+      optional: This is optional. It is not added to the amount left to pay.
+      amount: Estimate from today's balances
       scope: "Outstanding zakat from completed years is calculated separately. This estimate excludes previous obligations and recorded payments."
       incomplete: "Some figures are unavailable. This estimate covers today’s balances only and cannot establish the outstanding amount."
       description:
@@ -82,8 +103,8 @@ en:
       next_due_date: Next due date
       due: Due
       short_of_nisab: "No zakat on %{category}: %{amount} short of nisab."
-      completed: Completed years
-      open_lots: Running lots
+      completed: Money that completed its year
+      open_lots: Money still completing its year
       lot_zakat: "%{value} on the due date, zakat %{zakat}"
       lot_dates: "From %{start}, due %{due}"
       lot_estimate: "%{value} today, about %{zakat}"
@@ -135,16 +156,15 @@ en:
         link: Enter your hawl start date
         trade: The hawl start date does not apply to trade goods, so their dates stay estimates.
     explanation:
-      title: How we calculated it
+      title: Account by account
       subtitle: One row per account, with the rule that applied and its source.
       account: Account
       balance: Balance
       fx_rate: FX rate
-      category: Category
       rule: Rule
       percent: Counted
       zakatable: Zakatable
-      source: Source
+      source: "Source:"
       pure_grams: "Pure metal: %{grams}"
       liabilities_title:
         shafii: "Debts: not deducted (Shafi'i)"
@@ -323,6 +343,8 @@ en:
         crypto: Crypto is treated as cash.
         gold_nisab: The gold nisab is 85 g (al-Fiqh al-Manhaji cites 96 g).
         window: Only the last three Hijri years are checked.
+        per_category: "Money is tracked per category, not per account. If money leaves one account and unrelated money enters another on the same day, the two cancel out, so new income can look like older money."
+        transfer_days: If a transfer leaves one account and arrives in another on a different day, the arriving amount can look like new money and start its own hawl.
         fx: A day without an exchange rate uses the latest earlier rate.
         unsupported: Not supported yet - crops, livestock, rikaz (buried treasure), full company zakat, zakat al-fitr, other madhhabs.
       madhhab_limits:

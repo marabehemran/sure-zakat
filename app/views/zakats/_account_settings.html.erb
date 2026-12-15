@@ -15,7 +15,10 @@
         <% disclosure.with_summary_content do %>
           <div class="flex items-center justify-between gap-2 w-full">
             <span class="text-sm font-medium text-primary"><%= account.name %></span>
-            <span class="text-xs text-secondary"><%= zakat_category_name(item.category) %> · <%= t("zakats.rules.#{item.rule_key}") %></span>
+            <span class="flex items-center gap-2">
+              <span class="text-xs text-secondary text-right"><%= zakat_category_name(item.category) %> · <%= t("zakats.rules.#{item.rule_key}") %></span>
+              <%= icon "chevron-down", class: "shrink-0 [details[open]>summary_&]:rotate-180 motion-safe:transition-transform motion-safe:duration-150" %>
+            </span>
           </div>
         <% end %>
 

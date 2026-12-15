@@ -29,6 +29,37 @@ Zakat::Result = Data.define(
     categories.filter_map(&:due_date).select { |date| date >= today }.min
   end
 
+  # The headline for the summary card: shown when `due` is known, or when no
+  # account is zakatable. An unknown paid or remaining amount is never shown
+  # as zero.
+  def summary_state
+    if status == :no_eligible_accounts then :nothing_zakatable
+    elsif paid.nil? || remaining.nil? then :remaining_unknown
+    elsif remaining.positive? then :remaining
+    elsif due.positive? then :paid_up
+    elsif nearest_due_date then :in_hawl
+    else :below_nisab
+    end
+  end
+
+  def show_summary?
+    !due.nil? || status == :no_eligible_accounts
+  end
+
+  # The FX column of the assets table is only useful when one of them is in
+  # another currency.
+  def foreign_currency?
+    line_items.any? { |item| item.currency != currency }
+  end
+
+  # Zakat at today's value on the money that completes its year on the
+  # nearest due date. Open lots are gross: debts are not deducted here.
+  def next_due_estimate(rate)
+    date = nearest_due_date
+    lots = categories.flat_map(&:lots).select { |lot| lot.due_date == date }
+    rate * lots.sum(0.to_d, &:amount) if date && lots.any?
+  end
+
   # The nearest due date belongs to a lot whose hawl began before the window,
   # so it is an estimate.
   def nearest_due_date_estimated?

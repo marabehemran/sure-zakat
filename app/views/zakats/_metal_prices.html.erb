@@ -1,22 +1,11 @@
 <%# locals: (prices:) %>
 
-<% fresh = prices.status == :fresh %>
-<%= render DS::Alert.new(title: t(".#{prices.status}", currency: Current.family.currency),
-      variant: fresh ? :info : :warning, live: :status) do %>
-  <% if fresh %>
-    <div class="flex items-center gap-2">
-      <%= render ProviderLogo.new(provider_key: :metals_dev, class_name: "w-6 h-6 rounded-full") %>
-      <%= t(".source", currency: prices.currency) %>
-    </div>
-    <% %i[gold silver].each do |metal| %>
-      <p><%= t("zakats.settings.#{metal}_price") %> · <%= number_with_precision(prices.price_per_gram(metal), precision: 4) %></p>
-    <% end %>
-    <p><%= t(".history") %></p>
-  <% else %>
-    <p><%= t(".fallback") %></p>
-    <%= link_to t(".settings"), "#zakat_settings", class: "underline text-link" %>
-  <% end %>
+<%# Stale, unavailable or unsupported automatic prices: a prominent warning. Fresh prices render in _fresh_prices. %>
+<%= render DS::Alert.new(title: t("zakats.metal_prices.#{prices.status}", currency: Current.family.currency),
+      variant: :warning, live: :status) do %>
+  <p><%= t("zakats.metal_prices.fallback") %></p>
+  <%= link_to t("zakats.metal_prices.settings"), "#zakat_settings", class: "underline text-link" %>
   <% if prices.updated_at %>
-    <p><time datetime="<%= prices.updated_at.iso8601 %>"><%= t(".updated", time: l(prices.updated_at, format: :long), zone: prices.updated_at.zone) %></time></p>
+    <p><time datetime="<%= prices.updated_at.iso8601 %>"><%= t("zakats.metal_prices.updated", time: l(prices.updated_at, format: :long), zone: prices.updated_at.zone) %></time></p>
   <% end %>
 <% end %>

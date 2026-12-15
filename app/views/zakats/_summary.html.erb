@@ -1,52 +1,85 @@
-<%# locals: (result:) %>
+<%# locals: (result:, madhhab:, payment_category:, prices: nil) %>
 
-<section class="grid grid-cols-1 @3xl:grid-cols-3 gap-3" aria-label="<%= t("zakats.summary.label") %>">
-  <%= render DS::Card.new do %>
-    <p class="text-xs font-medium uppercase tracking-wide text-secondary"><%= t("zakats.summary.remaining") %></p>
-    <p class="text-3xl font-medium text-primary tabular-nums mt-2 privacy-sensitive" id="zakat_remaining"><%= zakat_money(result.remaining) %></p>
-    <dl class="mt-3 space-y-1 text-sm">
-      <div class="flex justify-between gap-2">
-        <dt class="text-secondary"><%= t("zakats.summary.due") %></dt>
-        <dd class="text-primary tabular-nums privacy-sensitive" id="zakat_due"><%= zakat_money(result.due) %></dd>
-      </div>
-      <div class="flex justify-between gap-2">
-        <dt class="text-secondary"><%= t("zakats.summary.paid") %></dt>
-        <dd class="text-primary tabular-nums privacy-sensitive" id="zakat_paid"><%= zakat_money(result.paid) %></dd>
-      </div>
-      <% if result.advance_credit&.positive? %>
+<%# Container widths: one column on mobile; at medium width the remaining card takes the row and the
+    two smaller cards sit below it; on wide screens it shares the row at twice their width. %>
+<section class="grid grid-cols-1 @xl:grid-cols-2 @5xl:grid-cols-4 gap-3" aria-label="<%= t("zakats.summary.label") %>">
+  <%= render DS::Card.new(id: "zakat_summary", class: "@xl:col-span-2") do %>
+    <h2 class="text-lg font-medium text-primary" id="zakat_status"><%= zakat_summary_sentence(result) %></h2>
+
+    <% if result.due %>
+      <dl class="mt-4 space-y-1 text-sm">
         <div class="flex justify-between gap-2">
-          <dt class="text-secondary"><%= t("zakats.summary.advance_credit") %></dt>
-          <dd class="text-success tabular-nums privacy-sensitive"><%= zakat_money(result.advance_credit) %></dd>
+          <dt class="text-secondary"><%= t("zakats.summary.due") %></dt>
+          <dd class="text-primary tabular-nums privacy-sensitive" id="zakat_due"><%= zakat_money(result.due) %></dd>
         </div>
-      <% end %>
-    </dl>
-  <% end %>
+        <div class="flex justify-between gap-2">
+          <dt class="text-secondary"><span aria-hidden="true">− </span><%= t("zakats.summary.paid") %></dt>
+          <dd class="text-primary tabular-nums privacy-sensitive" id="zakat_paid"><%= zakat_money(result.paid) %></dd>
+        </div>
+        <div class="flex flex-wrap justify-between items-baseline gap-x-2 border-t border-primary pt-3 mt-3">
+          <dt class="text-primary font-medium"><span aria-hidden="true">= </span><%= t("zakats.summary.remaining") %></dt>
+          <dd class="text-4xl font-semibold text-primary tabular-nums privacy-sensitive" id="zakat_remaining"><%= zakat_money(result.remaining) %></dd>
+        </div>
+        <% if result.advance_credit&.positive? %>
+          <div class="flex justify-between gap-2">
+            <dt class="text-secondary"><%= t("zakats.summary.advance_credit") %></dt>
+            <dd class="text-success tabular-nums privacy-sensitive" id="zakat_advance_credit"><%= zakat_money(result.advance_credit) %></dd>
+          </div>
+        <% end %>
+      </dl>
+      <p class="text-xs text-secondary mt-2"><%= t("zakats.summary.payments_note") %></p>
 
-  <%= render DS::Card.new do %>
-    <p class="text-xs font-medium uppercase tracking-wide text-secondary"><%= t("zakats.summary.cash_nisab") %></p>
-    <% if result.money_nisab %>
-      <p class="text-3xl font-medium text-primary tabular-nums mt-2"><%= zakat_money(result.money_nisab) %></p>
-      <% cash = result.category(:cash) %>
-      <p class="text-sm text-secondary mt-3">
-        <%= t("zakats.summary.cash_today", amount: zakat_money(cash&.wealth_today || 0)) %>
-      </p>
-    <% else %>
-      <p class="text-sm text-secondary mt-2"><%= t("zakats.summary.enter_price") %></p>
+      <div class="mt-4 space-y-1" id="zakat_record_payment">
+        <%= render DS::Link.new(text: t("zakats.summary.record_payment"), icon: "plus",
+                                variant: result.remaining&.positive? ? :primary : :secondary,
+                                href: new_transaction_path(nature: "outflow", category_id: payment_category&.id), frame: :modal) %>
+        <p class="text-xs text-secondary">
+          <% if payment_category %>
+            <%= t("zakats.summary.payment_category_hint", category: payment_category.name) %>
+          <% else %>
+            <%= t("zakats.summary.no_payment_category") %>
+          <% end %>
+        </p>
+      </div>
     <% end %>
   <% end %>
 
-  <%= render DS::Card.new do %>
+  <%= render DS::Card.new(id: "zakat_nisab_card") do %>
+    <p class="text-xs font-medium uppercase tracking-wide text-secondary"><%= t("zakats.summary.cash_nisab") %></p>
+    <% if result.money_nisab %>
+      <p class="text-xl font-medium text-primary tabular-nums mt-1"><%= zakat_money(result.money_nisab) %></p>
+      <p class="text-xs text-secondary mt-1"><%= t("zakats.summary.nisab_hint") %></p>
+      <% cash = result.category(:cash) %>
+      <p class="text-sm text-secondary mt-2 privacy-sensitive">
+        <%= t("zakats.summary.cash_today", amount: zakat_money(cash&.wealth_today || 0)) %>
+      </p>
+    <% else %>
+      <p class="text-sm text-secondary mt-1"><%= t("zakats.summary.enter_price") %></p>
+    <% end %>
+    <% if prices %>
+      <div class="mt-3 pt-3 border-t border-secondary">
+        <%= render "fresh_prices", prices: prices %>
+      </div>
+    <% end %>
+  <% end %>
+
+  <%= render DS::Card.new(id: "zakat_next_due_card") do %>
     <p class="text-xs font-medium uppercase tracking-wide text-secondary"><%= t("zakats.summary.nearest_due_date") %></p>
     <% if (date = result.nearest_due_date) %>
-      <p class="text-xl font-medium text-primary mt-2"><%= format_date(date) %></p>
+      <p class="text-xl font-medium text-primary mt-1"><%= format_date(date) %></p>
       <p class="text-sm text-secondary mt-1"><%= Zakat::HijriDate.from_date(date) %></p>
+      <% if (estimate = result.next_due_estimate(madhhab.rate)) %>
+        <p class="text-sm text-primary mt-2 privacy-sensitive" id="zakat_next_amount">
+          <%= t(madhhab.deduct_debts? ? "zakats.summary.next_amount_before_debts" : "zakats.summary.next_amount", amount: zakat_money(estimate)) %>
+        </p>
+      <% end %>
       <% if result.nearest_due_date_estimated? %>
         <p class="mt-2" id="zakat_nearest_due_estimated">
           <%= render DS::Pill.new(label: t("zakats.summary.estimated"), tone: :warning, marker: false, title: t("zakats.summary.estimated_hint")) %>
         </p>
       <% end %>
     <% else %>
-      <p class="text-sm text-secondary mt-2"><%= t("zakats.summary.no_hawl") %></p>
+      <p class="text-sm text-secondary mt-1"><%= t("zakats.summary.no_hawl") %></p>
     <% end %>
   <% end %>
 </section>

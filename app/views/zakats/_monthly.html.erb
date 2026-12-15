@@ -1,11 +1,7 @@
 <%# locals: (result:) %>
 
-<section class="space-y-3">
-  <div>
-    <h2 class="text-lg font-medium text-primary"><%= t("zakats.monthly.title") %></h2>
-    <p class="text-sm text-secondary"><%= t("zakats.monthly.subtitle") %></p>
-  </div>
-
+<%= render layout: "zakats/section_disclosure", locals: { title: t("zakats.monthly.title"), id: "zakat_monthly_section" } do %>
+  <p class="text-sm text-secondary"><%= t("zakats.monthly.subtitle") %></p>
   <%= render DS::Table.new(rows: result.monthly.reverse, label: t("zakats.monthly.title"), id: "zakat_monthly") do |table| %>
     <% table.with_column(t("zakats.monthly.month")) { |month| l(month.month, format: "%B %Y") } %>
     <% result.categories.each do |category| %>
@@ -14,4 +10,4 @@
     <% table.with_column(t("zakats.monthly.due"), numeric: true, class: "privacy-sensitive") { |month| zakat_money(month.due) } %>
     <% table.with_column(t("zakats.monthly.paid"), numeric: true, class: "privacy-sensitive") { |month| zakat_money(month.paid) } %>
   <% end %>
-</section>
+<% end %>
