@@ -1,7 +1,7 @@
 # Zakat feature: madhhab spec — Hanbali
 
 > Read the shared [`../SPEC.md`](../SPEC.md) first. This file only lists what differs from, or needs confirming against, the Shafi'i rulings in [`shafii.md`](shafii.md). Engine, data model, UI, Hijri calendar, FX and permissions stay as in `SPEC.md`; new engine options this madhhab needs are in §4 below (add them with defaults that keep Shafi'i unchanged, `SPEC.md` §8).
-> Code (not built yet): `Zakat::Madhhab::Hanbali`, registered in `Zakat::Madhhab::REGISTRY` as `"hanbali"`.
+> Code (built): `Zakat::Madhhab::Hanbali`, registered in `Zakat::Madhhab::REGISTRY` as `"hanbali"`.
 > Source keys in square brackets (for example **[S4]**) point to §7.
 
 Status: draft v2, ready for review

@@ -452,13 +452,15 @@ class Zakat::Calculator
     #   hawl);
     # - otherwise it is read as bought with that money: the book flow is kept,
     #   and the difference from its value is a market move on the lots that
-    #   paid for it (D-45).
+    #   paid for it (D-45);
+    # - the same when another gold or silver account empties that day: metal
+    #   exchanged for metal is the same wealth.
     # This is an assumption, like the same-day netting of other flows: metal
     # from outside on the same day as an unrelated outflow is read as a
     # purchase. An amount needed for the choice that is unknown leaves the
     # day's flow unknown.
     def pooled_flows(members)
-      money = members.reject { |account| METALS.include?(ruling(account).category) }
+      metals, money = members.partition { |account| METALS.include?(ruling(account).category) }
       money_flow = sum_series(money.map { |account| money_series(account)[:flows] })
 
       sum_series(members.map do |account|
@@ -470,9 +472,15 @@ class Zakat::Calculator
           next flow unless index.positive? && !balances[index - 1].positive? && balances[index].positive?
           next nil if money_flow[index].nil?
 
-          money_flow[index].negative? ? flow : value_series(account)[index]
+          exchanged = money_flow[index].negative? || metals.any? { |other| other != account && emptied?(other, index) }
+          exchanged ? flow : value_series(account)[index]
         end
       end)
+    end
+
+    def emptied?(account, index)
+      balances = native_series[account.id][:values]
+      balances[index - 1].positive? && !balances[index].positive?
     end
 
     def combined_status(outcome, completed)

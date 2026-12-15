@@ -31,20 +31,20 @@ involved: [Discord](https://discord.gg/36ZGBsxYEK) • [Website](https://sure.am
 
 ## Individual improvement round: Zakat
 
-Our hackathon team built the Zakat feature in Sure (baseline [`7b2516c9e`](https://github.com/marabehemran/sure-zakat/commit/7b2516c9e0f4f51252c208604e770cf3653fc856)). This branch is my individual work on it. The goal was to make the existing feature trustworthy and easy to understand, not bigger.
+Our hackathon team built the Zakat feature in Sure (baseline [`7b2516c9e`](https://github.com/marabehemran/sure-zakat/commit/7b2516c9e0f4f51252c208604e770cf3653fc856)). This branch is my individual work: making the feature trustworthy and easy to understand, not bigger.
 
 | What was weak | What I changed | Why it matters |
 |---|---|---|
-| A missing metal price looked like "no zakat". | Zero and "unavailable" are separate. Prices can update automatically (Metals.Dev). ([`6fdb38f79`](https://github.com/marabehemran/sure-zakat/commit/6fdb38f796d9c2e7793b080373934aa9d73ad2f8)) | Missing input never reads as "nothing owed". |
-| A missing exchange rate counted as zero and could hide zakat already owed. | A missing rate is unknown, never zero; other categories still show a subtotal; the warning names the currency and dates. ([`d78748e1d`](https://github.com/marabehemran/sure-zakat/commit/d78748e1d53326b091e51fb4333df29faa2d68e9)) | Foreign accounts cannot hide a debt. |
+| A missing metal price looked like "no zakat". | Zero and "unavailable" are separate, and prices can update automatically (Metals.Dev). ([`6fdb38f79`](https://github.com/marabehemran/sure-zakat/commit/6fdb38f796d9c2e7793b080373934aa9d73ad2f8)) | Missing input never reads as "nothing owed". |
+| A missing exchange rate counted as zero and could hide zakat owed. | A missing rate is unknown, other categories show a subtotal, and the warning names the currency and dates. ([`d78748e1d`](https://github.com/marabehemran/sure-zakat/commit/d78748e1d53326b091e51fb4333df29faa2d68e9)) | Foreign accounts cannot hide a debt. |
 | Each renewal moved the zakat date one day later. | Renewals keep the original Hijri anniversary. ([`0b5855c51`](https://github.com/marabehemran/sure-zakat/commit/0b5855c5156be9f55bb4d28385db3af281ca7692)) | Due dates stay right every year. |
 | A pending payment already reduced the remaining zakat. | Only settled payments count. ([`280c1d822`](https://github.com/marabehemran/sure-zakat/commit/280c1d822723b1be1a7b8ee328907a90144c3d58)) | "Remaining" is not lowered too early. |
 | Renaming the Zakat category made payments disappear. | Payments follow a category role, not its name. ([`c4bcc1d39`](https://github.com/marabehemran/sure-zakat/commit/c4bcc1d39fb4c809f7c6a38e4a99922e2354ef65)) | Payment history survives renames. |
-| For wealth older than the 3-year window, the due date moved every day. | It is fixed on the user's own date, or labelled an estimate. ([`7a64b7048`](https://github.com/marabehemran/sure-zakat/commit/7a64b7048d75e72cc6d0ded8c42c1ce9511c161f)) | The date is stable between visits. |
-| In automatic price mode the page opened with metal prices; the totals gave no plain answer. | The page answers: how much do I owe, why, and what do I do next. ([`e2de2c2a7`](https://github.com/marabehemran/sure-zakat/commit/e2de2c2a7050a96a224fcdf5f92d8ad6ac9984db)) | The result is clear without reading every table. |
-| A correction to a debt owed to you was shown as money collected; phones had no link to Zakat. | The alert only reports the drop; the user menu links to Zakat. ([`551c65946`](https://github.com/marabehemran/sure-zakat/commit/551c65946046dec08c48f4ed719df240b598a38d)) | No unproven claims; works on phones. |
-| For Shafi'i, cash and trade goods had separate nisab checks with no source. | They complete each other's nisab, with sources. ([`c3d4cba54`](https://github.com/marabehemran/sure-zakat/commit/c3d4cba5451166ea5f958a5a16e257e8b389c1f6)) | A sourced rule; a common case is no longer missed. |
-| A rate gap hid the years already completed before it. For Hanbali, gold or silver from outside was added to older money's hawl. | Years completed before a gap stay as a subtotal, never as the total. New weighed metal from outside starts its own hawl. (this commit: `fix(zakat): keep known obligations through gaps…`) | Owed years stay visible; metal is due on its own date. |
+| For wealth older than the 3-year window, the due date moved daily. | It is fixed on the user's own date, or labelled an estimate. ([`7a64b7048`](https://github.com/marabehemran/sure-zakat/commit/7a64b7048d75e72cc6d0ded8c42c1ce9511c161f)) | The date is stable between visits. |
+| In automatic price mode the page opened with prices, and the totals gave no plain answer. | The page answers how much I owe, why, and what to do next. ([`e2de2c2a7`](https://github.com/marabehemran/sure-zakat/commit/e2de2c2a7050a96a224fcdf5f92d8ad6ac9984db)) | The result is clear without reading tables. |
+| A correction to a debt owed to you showed as money collected, and phones had no Zakat link. | The alert only reports the drop, and the user menu links to Zakat. ([`551c65946`](https://github.com/marabehemran/sure-zakat/commit/551c65946046dec08c48f4ed719df240b598a38d)) | No unproven claims; works on phones. |
+| Shafi'i cash and trade goods had separate, unsourced nisab checks. | They complete each other's nisab, with sources. ([`c3d4cba54`](https://github.com/marabehemran/sure-zakat/commit/c3d4cba5451166ea5f958a5a16e257e8b389c1f6)) | A common case is no longer missed. |
+| A rate gap hid years already owed, and new Hanbali gold could join older money's hawl. | Years completed before a gap stay as a subtotal, and gold from outside gets its own hawl. ([`d86eb43e5`](https://github.com/marabehemran/sure-zakat/commit/d86eb43e572214e7677f5b0d518ac9a9b1d1d706)) | Owed years stay visible, and each asset is due on its own date. |
 
 ### How it fits in Sure
 
@@ -60,18 +60,18 @@ flowchart LR
   C --> R["Zakat::Result"] --> V["/zakat page"]
 ```
 
-- `Zakat::Calculator` reads the user's accounts, daily balances, exchange rates and settled Zakat payments (`Zakat::Payments`).
-- `Zakat::Madhhab` holds the school rules (Shafi'i, Hanbali), `Zakat::HawlTracker` the lunar years, `Zakat::MetalPrices` the prices. `Zakat::Result` feeds the page.
-- No zakat result is stored, only settings. It is computed on each visit, so edits and imports show up after Sure syncs.
+- `Zakat::Calculator` reads accounts, daily balances, exchange rates and settled Zakat payments (`Zakat::Payments`).
+- `Zakat::Madhhab` holds school rules (Shafi'i, Hanbali), `Zakat::HawlTracker` lunar years, `Zakat::MetalPrices` prices; `Zakat::Result` feeds the page.
+- Only settings are stored; results are computed on each visit, so edits and imports show up after Sure syncs.
 
 ### Decisions and known limits
 
 - Current metal prices apply to past years.
 - Only the last 3 Hijri years are checked.
 - Money is tracked per category, so unrelated same-day money between accounts can cancel out.
-- Hanbali: gold or silver that arrives on the same day as an unrelated net cash outflow is read as bought with that cash. If its account balance differs from its weighed value, the difference is added to the older money instead of starting its own hawl.
+- Hanbali: metal from outside that arrives with an unrelated net cash outflow is read as a purchase, so any gap between its balance and weighed value goes to the older money.
 - Some rulings still need a scholar's confirmation ([limits](docs/zakat.md#limits-and-what-is-not-supported)).
-- I also explored a dated gold and silver ownership ledger, but my tests found open attribution errors, so I left it out of this submission.
+- I explored a dated gold and silver ownership ledger; my tests found attribution errors, so it is not included.
 
 ### How to view it
 

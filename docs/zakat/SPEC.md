@@ -162,7 +162,8 @@ For `gold` and `silver`, the same lot walk applies (DECISIONS.md T16), on the mo
 
 With `pooled_lots?` (Hanbali) all zakatable money is one walk, and its flows are the accounts' balance flows, so exchanging one kind of money for another keeps its hawl. The balance of weighed gold or silver is only a book value, so on the day such an account goes from zero to positive (DECISIONS.md H11):
 - if cash, trade and shares have **no net outflow** that day, the metal came from outside: its flow is its weighed value, a new lot with its own hawl;
-- if they have a net outflow, the metal is read as bought with that money: the book flow is kept, and the difference from its weighed value is a market move on the lots that paid for it.
+- if they have a net outflow, the metal is read as bought with that money: the book flow is kept, and the difference from its weighed value is a market move on the lots that paid for it;
+- if another gold or silver account empties that day, it is an exchange inside the pool: the book flow is kept too.
 
 If an amount needed for this choice is unknown, the day's flow is unknown and the result is unavailable. **Known limit:** metal from outside that arrives on the same day as an unrelated net cash outflow is read as a purchase, so when its balance differs from its weighed value the difference goes to the older lots.
 

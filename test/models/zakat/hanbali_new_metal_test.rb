@@ -96,6 +96,34 @@ class Zakat::HanbaliNewMetalTest < ActiveSupport::TestCase
     end
   end
 
+  # Gold held since 450 days ago and cash since 400 have each completed a hawl
+  # (about 96 and 46 days ago). Twenty days ago the gold was exchanged for
+  # silver of equal value: the same wealth, so no new lot starts that day.
+  { "balances equal to the values" => 20_000, "symbolic balances of 1" => 1 }.each do |label, book|
+    test "gold exchanged for silver of equal value with #{label} is the same wealth" do
+      cash(40_000, since: 400)
+      gold = metal_account(:gold, balance: book, value: 20_000, since: 450)
+      balance(gold, 20, 0)
+      metal_account(:silver, balance: book, value: 20_000, since: 20)
+
+      combined = result.category(:combined)
+      assert_equal 60_000, combined.value_today
+      assert_equal [ renewed_gold, renewed_cash ], combined.lots.map(&:start_date)
+      assert_equal 60_000, combined.lots.sum(&:amount)
+      assert_equal 1500, result.due
+    end
+  end
+
+  test "silver from outside while older gold stays held opens its own lot" do
+    cash(40_000, since: 400)
+    metal_account(:gold, balance: 1, value: 20_000, since: 450)
+    metal_account(:silver, balance: 1, value: 20_000, since: 20)
+
+    lots = result.category(:combined).lots
+    assert_equal [ renewed_gold, renewed_cash, @today - 20 ], lots.map(&:start_date)
+    assert_equal [ 20_000, 40_000, 20_000 ], lots.map(&:amount)
+  end
+
   test "unweighed gold still uses its book flow" do
     cash(40_000, since: 400)
     gold = account(OtherAsset, "gold_savings")
@@ -119,6 +147,10 @@ class Zakat::HanbaliNewMetalTest < ActiveSupport::TestCase
     # The cash lot renews on its first anniversary.
     def renewed_cash
       Zakat::HijriDate.anniversary(@today - 400)
+    end
+
+    def renewed_gold
+      Zakat::HijriDate.anniversary(@today - 450)
     end
 
     def account(type, subtype)
