@@ -426,7 +426,7 @@ class Zakat::Calculator
     # the parts: gold g / 85 + silver g / 595 + other money / cash nisab (D-13).
     def combined_category(members)
       parts = combined_parts
-      unless parts && unpriced_metals.empty?
+      unless parts
         required = METALS.select { |metal| members(metal).any? }
         required |= basis_metals unless money_nisab
         return combined_price_missing(members, missing_price_status(required))
@@ -439,20 +439,26 @@ class Zakat::Calculator
         rule: :every_day, hawl_start_date: profile.hawl_start_date
       ).outcome
 
-      check_coverage(outcome, members)
+      # Weighed metal without a price has no value on the days it is held, so
+      # the walk stops on the first one (DECISIONS T35). That is the price,
+      # not an exchange rate gap.
+      unpriced, priced = members.partition { |account| price_needed?(account) }
+      price_blocked = outcome.missing_index && unpriced.any? { |account| value_series(account)[outcome.missing_index].nil? } &&
+        priced.none? { |account| value_series(account)[outcome.missing_index].nil? }
+      check_coverage(outcome, priced) unless price_blocked
       # Hawls completed before a gap are kept, but only those whose debts are
       # known on their due date.
       completed = outcome.completed.map { |lot| after_debts(lot, values, parts) }
-      status = combined_status(outcome, completed)
+      status = price_blocked ? :price_missing : combined_status(outcome, completed)
       Zakat::Result::Category.new(
         key: :combined, unit: :parts, nisab: 1.to_d, nisab_rule: :every_day,
-        wealth_today: parts.last && debts_today && net_parts(parts.last, debts_today),
+        wealth_today: (parts.last && debts_today && net_parts(parts.last, debts_today) unless price_blocked),
         value_today: values.last && debts_today && [ values.last - debts_today, 0 ].max,
         status: status, hawl_start: outcome.hawl_start, due_date: outcome.due_date, broke_on: outcome.broke_on,
         lots: outcome.lots, completed: completed.compact,
         start_unknown: outcome.start_unknown, due_date_estimated: outcome.due_date_estimated,
-        due: status == :fx_missing ? nil : zakat_on(completed),
-        known_due: (zakat_on(completed.compact) if status == :fx_missing && completed.compact.any?)
+        due: status.in?(%i[fx_missing price_missing]) ? nil : zakat_on(completed),
+        known_due: (zakat_on(completed.compact) if status.in?(%i[fx_missing price_missing]) && completed.compact.any?)
       )
     end
 
@@ -661,7 +667,7 @@ class Zakat::Calculator
 
     def alerts(categories)
       list = []
-      if categories.any?(&:price_missing?)
+      if categories.any?(&:price_missing?) || (unpriced_metals.any? && categories.any?(&:unavailable?))
         list << Zakat::Result::Alert.new(key: :price_missing, params: { metals: missing_prices(categories) })
       elsif categories.any? && profile.nisab_basis == "lowest" && money_nisab && METALS.one? { |metal| price_per_gram(metal) }
         list << Zakat::Result::Alert.new(key: :enter_both_prices)
@@ -703,7 +709,8 @@ class Zakat::Calculator
           group = category.key == :combined ? zakatable_members : members(category.key)
           amounts = group.map do |account|
             value = value_series(account)[index]
-            converter.record_gap(account.currency, month_end, :monthly) if value.nil? && month_end != today
+            # Unpriced weighed metal is unknown for its price, not a rate.
+            converter.record_gap(account.currency, month_end, :monthly) if value.nil? && month_end != today && !price_needed?(account)
             value
           end
           [ category.key, sum_known(amounts) ]

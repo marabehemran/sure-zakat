@@ -269,7 +269,8 @@ Decisions made during the build:
 - Weighed gold and silver are valued at pure grams × the selected price per
   gram (spec §4.7). Without that metal's price their value is unknown, never
   the balance: if the account held metal in the window, the page asks for the
-  price and shows no final total (DECISIONS T35). Gold without a weight (or
+  price and shows no final total (DECISIONS T35). Hanbali still shows the
+  years completed before that metal was held as known zakat due so far. Gold without a weight (or
   without a karat) uses its balance, converted to grams at today's price for
   the nisab check, and the page asks for the weight.
 - Drops in an insolvent receivable's balance over the window raise an alert.

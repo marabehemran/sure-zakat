@@ -55,6 +55,23 @@ class ZakatsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#zakat_due", count: 0
   end
 
+  test "hanbali: unpriced weighed gold shows the earlier hawls once as known zakat, with the price message" do
+    @profile.update!(madhhab: "hanbali", nisab_basis: "lowest", gold_price_per_gram: nil, silver_price_per_gram: 2)
+    @account.balances.first.update!(date: 800.days.ago.to_date)
+    gold = @user.family.accounts.create!(owner: @user, name: "Gold bar", balance: 0, currency: "USD",
+                                         accountable: OtherAsset.new(subtype: "gold_savings"))
+    @profile.account_settings.create!(account: gold, weight_grams: 200, karat: 24)
+    Balance.create!(account: gold, date: 10.days.ago.to_date, currency: "USD", balance: 1, start_cash_balance: 1)
+
+    get zakat_path
+
+    assert_response :success
+    assert_select "#zakat_alerts p", text: /Known zakat due so far, before payments/, count: 1
+    assert_select "#zakat_alerts p", text: "Known zakat due so far, before payments: $500.00"
+    assert_select "#zakat_alerts p", text: "Enter today's gold price per gram to calculate the total."
+    assert_select "#zakat_due", count: 0
+  end
+
   test "reading Zakat does not initialize categories" do
     assert_no_difference -> { @user.family.categories.count } do
       get zakat_path

@@ -79,7 +79,7 @@ The ruling for each subtype is in the madhhab file §4.7.
 - The nisab is checked on pure grams.
 - Zakat = rate × pure grams × price per gram (24k gold or pure silver) **on the calculation day**.
 - If weight is missing, fall back to the account balance (money value) and show "add weight for accurate nisab".
-- If the weight is entered but that metal has no price, the value is unknown: the balance is never used. When the account held a positive balance on any day in the window, the category (Hanbali: the combined assessment) is "price needed", the price alert names the metal, and the account row says the price is needed rather than an exchange rate. A weighed account with no positive balance in the window needs no price (DECISIONS.md T35).
+- If the weight is entered but that metal has no price, the value is unknown: the balance is never used. When the account held a positive balance on any day in the window, the category (Hanbali: the combined assessment) is "price needed", the price alert names the metal, and the account row says the price is needed rather than an exchange rate. A weighed account with no positive balance in the window needs no price. Hanbali still walks the pool when the cash nisab and the nisab parts are known: hawls completed before the metal's first held day stay as the known part (`known_due`), as for a rate gap (DECISIONS.md T35).
 
 ### 4.9 Technical cases
 - A negative asset balance counts as 0, with a warning on that line.
