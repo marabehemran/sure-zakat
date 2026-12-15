@@ -313,4 +313,35 @@ class ZakatsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#zakat_remaining", text: "-"
     assert_select "#zakat_paid", text: "-"
   end
+
+  test "wealth older than the window asks for the hawl start date until an older one is saved" do
+    Balance.create!(account: @account, date: 1500.days.ago.to_date, currency: "USD", balance: 10_000, start_cash_balance: 10_000)
+    get zakat_path
+
+    assert_response :success
+    assert_select "#zakat_start_unknown", text: /Cash/
+    assert_select "#zakat_start_unknown a[href='#zakat_settings']"
+    assert_select "#zakat_nearest_due_estimated"
+
+    patch zakat_path, params: { zakat_profile: { hawl_start_date: 1500.days.ago.to_date.iso8601 } }
+    get zakat_path
+
+    assert_response :success
+    assert_select "#zakat_start_unknown", count: 0
+    assert_select "#zakat_nearest_due_estimated", count: 0
+  end
+
+  test "a hawl start date after today is rejected and the saved date is kept" do
+    saved = 100.days.ago.to_date
+    @profile.update!(hawl_start_date: saved)
+
+    patch zakat_path, params: { zakat_profile: { hawl_start_date: (Date.current + 1).iso8601 } }
+
+    assert_redirected_to zakat_path
+    assert_match "cannot be after today", flash[:alert]
+    assert_equal saved, @profile.reload.hawl_start_date
+
+    get zakat_path
+    assert_select "input[name='zakat_profile[hawl_start_date]'][max='#{Date.current.iso8601}']"
+  end
 end

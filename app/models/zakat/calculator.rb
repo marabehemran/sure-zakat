@@ -348,6 +348,7 @@ class Zakat::Calculator
         wealth_today: wealth_today, value_today: value_today, status: outcome.status,
         hawl_start: outcome.hawl_start, due_date: outcome.due_date, broke_on: outcome.broke_on,
         lots: outcome.lots, completed: outcome.completed,
+        start_unknown: outcome.start_unknown, due_date_estimated: outcome.due_date_estimated,
         due: outcome.status.in?([ :price_missing, :fx_missing ]) ? nil : madhhab.rate * outcome.completed.sum(0.to_d, &:amount)
       )
     end
@@ -400,6 +401,7 @@ class Zakat::Calculator
         value_today: values.last && debts_today && [ values.last - debts_today, 0 ].max,
         status: status, hawl_start: outcome.hawl_start, due_date: outcome.due_date, broke_on: outcome.broke_on,
         lots: outcome.lots, completed: completed.compact,
+        start_unknown: outcome.start_unknown, due_date_estimated: outcome.due_date_estimated,
         due: status == :fx_missing ? nil : madhhab.rate * completed.sum(0.to_d, &:amount)
       )
     end
@@ -535,10 +537,12 @@ class Zakat::Calculator
     # --- Paid ---------------------------------------------------------------
 
     # Payments count from the start of the earliest hawl still owed or open,
-    # or for one Hijri year back when there is none.
+    # or for one Hijri year back when there is none. A hawl anchored to an
+    # older start date can begin before the window, but payments before the
+    # window are never credited against obligations inside it.
     def paid_from(categories)
       starts = categories.flat_map { |category| category.completed.map(&:start_date) + [ category.hawl_start ] }
-      starts.compact.min || Zakat::HijriDate.shift_years(today, -1)
+      [ starts.compact.min || Zakat::HijriDate.shift_years(today, -1), dates.first ].max
     end
 
     def payments
@@ -573,6 +577,8 @@ class Zakat::Calculator
 
         list << Zakat::Result::Alert.new(key: :hawl_broke, params: { category: category.key, broke_on: category.broke_on, new_start: category.hawl_start })
       end
+      unknown = categories.select(&:start_unknown).map(&:key)
+      list << Zakat::Result::Alert.new(key: :start_unknown, params: { categories: unknown }) if unknown.any?
       line_items.select { |item| item.rule_key == :receivable_insolvent }.each do |item|
         collected = collected_amount(item.account)
         next unless collected.positive?

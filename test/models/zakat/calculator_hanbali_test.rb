@@ -199,6 +199,24 @@ class Zakat::CalculatorHanbaliTest < ActiveSupport::TestCase
     assert_not_includes result.categories.map(&:key), :combined
   end
 
+  test "an older hawl start date fixes the combined anniversaries on consecutive days" do
+    start = Date.new(2020, 6, 1)
+    @today = Date.new(2026, 12, 15)
+    cash(40_000, since: (@today - start).to_i)
+    assert result.category(:combined).start_unknown, "without the date the start is before the window"
+    @profile.update!(hawl_start_date: start)
+
+    [ Date.new(2026, 12, 15), Date.new(2026, 12, 16) ].each do |today|
+      @today = today
+      assessment = result
+      combined = assessment.category(:combined)
+      assert_equal [ Date.new(2024, 4, 18), Date.new(2025, 4, 8), Date.new(2026, 3, 28) ], combined.completed.map(&:due_date)
+      assert_equal Date.new(2027, 3, 18), assessment.nearest_due_date
+      assert_equal 3000, assessment.due
+      assert_not combined.start_unknown
+    end
+  end
+
   private
     def result
       Zakat::Calculator.new(user: @user, profile: @profile.reload, today: @today).result

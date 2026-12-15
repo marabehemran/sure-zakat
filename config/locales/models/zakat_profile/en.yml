@@ -1,0 +1,9 @@
+---
+en:
+  activerecord:
+    errors:
+      models:
+        zakat_profile:
+          attributes:
+            hawl_start_date:
+              in_future: cannot be after today

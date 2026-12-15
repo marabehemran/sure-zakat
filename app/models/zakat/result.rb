@@ -28,17 +28,30 @@ Zakat::Result = Data.define(
   def nearest_due_date
     categories.filter_map(&:due_date).select { |date| date >= today }.min
   end
+
+  # The nearest due date belongs to a lot whose hawl began before the window,
+  # so it is an estimate.
+  def nearest_due_date_estimated?
+    date = nearest_due_date
+    date.present? && categories.any? { |category| category.due_date_estimated && category.due_date == date }
+  end
 end
 
 class Zakat::Result
   # One zakat category. `nisab` and `wealth_today` are grams for gold and
   # silver, nisab parts for the combined card (Hanbali), and money otherwise;
   # `value_today` is always money. `debts` on the result is what is deducted
-  # today (0 when the madhhab does not deduct debts).
+  # today (0 when the madhhab does not deduct debts). `start_unknown` marks
+  # hawl dates that are estimates (wealth older than the window);
+  # `due_date_estimated` marks `due_date` itself as one of them.
   Category = Data.define(
     :key, :unit, :nisab, :nisab_rule, :wealth_today, :value_today, :status,
-    :hawl_start, :due_date, :broke_on, :lots, :completed, :due
+    :hawl_start, :due_date, :broke_on, :lots, :completed, :due, :start_unknown, :due_date_estimated
   ) do
+    def initialize(start_unknown: false, due_date_estimated: false, **attributes)
+      super
+    end
+
     def due_date_hijri
       due_date && Zakat::HijriDate.from_date(due_date)
     end

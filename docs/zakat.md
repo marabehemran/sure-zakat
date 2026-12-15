@@ -213,7 +213,14 @@ Decisions made during the build:
   page asks for the weight.
 - Money collected from an insolvent debtor is found from drops in the
   receivable's balance over the window.
-- Payments count from the start of the earliest hawl still owed or running.
+- Payments count from the start of the earliest hawl still owed or running,
+  but never from before the start of the three-year window.
+- Wealth already there on the first day of the window: if your hawl start date
+  is older than the window, the hawl keeps that date's Hijri anniversaries, so
+  the due dates do not move from one day to the next. Without that date, the
+  page shows a notice that the hawl dates are estimates and asks you to enter
+  it. Trade goods do not use the hawl start date, so their dates stay
+  estimates.
 - Payments follow the family's category IDs. Renaming a confirmed category
   or changing the interface language keeps its payments. The Zakat page
   only reads categories. Initialize defaults or save Zakat settings to
@@ -319,6 +326,11 @@ after reapplying the migration.
 ## Limits and what is not supported
 
 - Only the last three Hijri years are checked.
+- A hawl start date older than the window is trusted for the time before the
+  window: the app cannot see older balances, so it cannot check for a break
+  there.
+- All wealth held on the first day of the window is treated as one lot, with
+  one start date.
 - The nisab is constant across the window, using the current prices.
 - Not supported:
   - crops, livestock and rikaz (buried treasure);

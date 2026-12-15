@@ -21,6 +21,9 @@ class ZakatProfile < ApplicationRecord
   validates :nisab_basis, inclusion: { in: NISAB_BASES }
   validate :nisab_basis_allowed_by_madhhab
   validates :gold_price_per_gram, :silver_price_per_gram, numericality: { greater_than: 0 }, allow_nil: true
+  # A future start would make the hawl tracker skip every day and show a
+  # confident zero.
+  validate :hawl_start_date_not_in_future
 
   def price_mode
     @price_mode || saved_price_mode
@@ -53,6 +56,10 @@ class ZakatProfile < ApplicationRecord
 
     def apply_madhhab_default_basis
       self.nisab_basis = madhhab_rules.default_nisab_basis
+    end
+
+    def hawl_start_date_not_in_future
+      errors.add(:hawl_start_date, :in_future) if hawl_start_date && hawl_start_date > Date.current
     end
 
     def nisab_basis_allowed_by_madhhab

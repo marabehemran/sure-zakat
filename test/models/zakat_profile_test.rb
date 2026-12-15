@@ -65,6 +65,18 @@ class ZakatProfileTest < ActiveSupport::TestCase
     assert_equal "lowest", profile.reload.nisab_basis
   end
 
+  test "rejects a hawl start date after today" do
+    profile = ZakatProfile.new(user: @user, hawl_start_date: Date.current + 1)
+
+    assert_not profile.valid?
+    assert_includes profile.errors[:hawl_start_date], "cannot be after today"
+
+    profile.hawl_start_date = Date.current
+    assert profile.valid?
+    profile.hawl_start_date = nil
+    assert profile.valid?
+  end
+
   test "rejects negative metal prices" do
     profile = ZakatProfile.new(user: @user, gold_price_per_gram: -1, silver_price_per_gram: -1)
 

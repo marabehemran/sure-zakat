@@ -95,7 +95,7 @@ The ruling for each subtype is in the madhhab file §4.7.
 - `madhhab` (`shafii` today; one value per class in `Zakat::Madhhab::REGISTRY`)
 - `nisab_basis` (`gold` | `silver`; a madhhab may add a value, for example Hanbali `lowest`). The default comes from the madhhab.
 - `gold_price_per_gram`, `silver_price_per_gram`, `price_currency` (default: the family currency)
-- `hawl_start_date` (optional)
+- `hawl_start_date` (optional; cannot be after today, since a future start would skip every day)
 
 The user selects manual or automatic mode in their preferences. [Current metal prices](../zakat.md#current-metal-prices) describes the shared Metals.Dev snapshot and fallback. The selected prices apply to the entire window, so refreshes can change previous results. Missing required prices leave dependent calculations incomplete and prompt for manual input.
 
@@ -133,8 +133,10 @@ For each zakatable account `a` and each day `d` in the window:
 Depends on `nisab_rule(category)`:
 - `:every_day`: the hawl starts the day after the **last day in the window with `W < N`**. If no day is below, use the start of the window or the user's `hawl_start_date`, whichever is later.
   - If the user's `hawl_start_date` is set and no break followed it, use it.
+  - If the wealth is at or above nisab on the first window day and `hawl_start_date` is **earlier than the window**, that lot is anchored to `hawl_start_date`: its due date is the first Hijri anniversary of the anchor strictly after the window start, and its start is the anniversary before that. The anniversaries then stay fixed as the window moves (Z02). A break inside the window still ends the hawl, and the new hawl starts on its real restart date.
+  - If the wealth is there on the first window day and no older `hawl_start_date` is set, the window start is used and the category is marked `start_unknown`. The page says the dates are estimates and asks for the hawl start date.
   - If a break followed it, emit the alert: "hawl broke on X; new start Y".
-- `:end_of_hawl`: the first day `W > 0` after the last day with `W = 0`. No mid-year break.
+- `:end_of_hawl`: the first day `W > 0` after the last day with `W = 0`. No mid-year break. Stock already held on the first window day is marked `start_unknown`; `hawl_start_date` does not apply to trade, so its dates stay estimates.
 - Due date = Hijri anniversary of the hawl start (§6.7). For continuous eligibility, each anniversary closes one year and starts the next on that same date. Compute anniversary N by shifting the original start by N Hijri years. Each independent lot has its own anchor. A genuine interruption clears it.
 - The tabular calendar clips a missing day to month end for that year only. For example, 30 Dhu al-Hijjah 1442 renews on day 29 in 1443 and 1444, then day 30 in 1445. This is a technical calendar convention. No universal religious ruling is implied.
 
@@ -343,5 +345,7 @@ These are recorded in `docs/zakat.md` ("Decisions made during the build"). They 
 - No maximum rate age, triangulation or historical metal quotes are assumed. Manual metal prices use today's applicable FX throughout the window. Recalculating after a price change or historical backfill may change past dues.
 - Gold without a weight (or without a karat) uses its balance, converted to grams at today's price for the nisab check, and the page asks for the weight.
 - Money collected from an insolvent debtor is found from drops in the receivable's balance over the window.
-- Payments count from the start of the earliest hawl still owed or running.
+- Payments count from the start of the earliest hawl still owed or running, but never from before the window start.
+- A `hawl_start_date` older than the window is trusted for the time before the window: balances before the window are not checked for breaks.
+- All wealth held on the first window day is treated as one lot, with one start date.
 - All three roles count new assignments. Only the migration assigns unresolved to ambiguous old matches. Names never identify payments at runtime. See [upgrade and UUID reconciliation](../zakat.md#payment-category-identity-and-upgrades).

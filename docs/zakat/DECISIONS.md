@@ -58,6 +58,7 @@ that change results.
 | T20 | Money collected from an insolvent debtor is found from drops in the receivable's balance over the window. **(build)** | Spec §4.7 alert. |
 | T21 | "Pay everything now" is 2.5% of today's value in every category at or above nisab. **(build)** | Spec §6.5. |
 | T22 | The Hijri calendar is tabular with the civil epoch. Day 30 of a month that has 29 days in the target year becomes day 29. **(build)** | Spec §6.7. |
+| T30 | Z02: wealth already above nisab on the first window day is anchored to an older `hawl_start_date` (its Hijri anniversaries, not 354-day steps). Without one, the dates are marked as estimates (`start_unknown`) and the page asks for the date; trade only says they are estimates. Payments before the window are never counted. The window stays three Hijri years. **(build)** | The window moves every day, so starting the lot on the window start moved every due date daily. Spec §6.3. |
 
 ### Page
 | # | Decision | Why |

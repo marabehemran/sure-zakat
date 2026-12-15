@@ -11,9 +11,14 @@
 # and FX moves; without flows the category is one lot.
 class Zakat::HawlTracker
   # `lots` are the open hawls today (estimates at today's value); `completed`
-  # are finished hawls, with their value on the due date.
-  Outcome = Data.define(:status, :hawl_start, :due_date, :broke_on, :lots, :completed, :missing_index) do
-    def initialize(status:, hawl_start: nil, due_date: nil, broke_on: nil, lots: [], completed: [], missing_index: nil)
+  # are finished hawls, with their value on the due date. `start_unknown` means
+  # the wealth was already there on the first day of the window and nothing
+  # says when its hawl began, so the dates shown are estimates.
+  # `due_date_estimated` is narrower: `due_date` itself belongs to such a lot.
+  Outcome = Data.define(:status, :hawl_start, :due_date, :broke_on, :lots, :completed, :missing_index, :start_unknown,
+                        :due_date_estimated) do
+    def initialize(status:, hawl_start: nil, due_date: nil, broke_on: nil, lots: [], completed: [], missing_index: nil,
+                   start_unknown: false, due_date_estimated: false)
       super
     end
   end
@@ -51,7 +56,9 @@ class Zakat::HawlTracker
   private
     # Cash, gold, silver and shares: one day below nisab breaks the hawl, and
     # the next hawl starts on the next day at or above nisab. Days before the
-    # user's own hawl start date are ignored.
+    # user's own hawl start date are ignored. A start date older than the
+    # window anchors the wealth already held on its first day (see
+    # `anchored_lot`), so the anniversaries do not move as the window moves.
     #
     # Money in opens a new lot; money out takes from the newest lots first (an
     # assumption that protects the hawl of older money); any other change
@@ -63,6 +70,7 @@ class Zakat::HawlTracker
       hawl_start = nil
       broke_on = nil
       completed = []
+      start_unknown = false
 
       dates.each_with_index do |date, index|
         next if hawl_start_date && date < hawl_start_date
@@ -83,31 +91,39 @@ class Zakat::HawlTracker
           spread_market_move(lots, values[index] - lots.sum { |lot| lot[:amount] }, date)
           lots.reject! { |lot| lot[:amount] <= 0 }
         else
-          hawl_start = date
-          lots = [ new_lot(date, values[index]) ]
+          lot = index.zero? ? opening_lot(values[index]) : new_lot(date, values[index])
+          hawl_start = lot[:start]
+          lots = [ lot ]
         end
 
         lots.each do |lot|
           next unless lot[:due] == date
 
           completed << Zakat::Lot.new(start_date: lot[:start], amount: lot[:amount], due_date: date)
+          start_unknown = true if lot[:start_unknown]
           renew(lot)
         end
       end
 
+      start_unknown ||= (lots || []).any? { |lot| lot[:start_unknown] }
       open_lots = (lots || []).map { |lot| Zakat::Lot.new(start_date: lot[:start], amount: lot[:amount], due_date: lot[:due]) }
+      due_date = open_lots.map(&:due_date).min
       Outcome.new(
         status: status(completed, lots ? :in_hawl : :below_nisab),
-        hawl_start: hawl_start, due_date: open_lots.map(&:due_date).min,
-        broke_on: broke_on, lots: open_lots, completed: completed
+        hawl_start: hawl_start, due_date: due_date,
+        broke_on: broke_on, lots: open_lots, completed: completed, start_unknown: start_unknown,
+        due_date_estimated: (lots || []).any? { |lot| lot[:start_unknown] && lot[:due] == due_date }
       )
     end
 
     # Trade goods: a hawl runs from the first day with stock after a day with
     # none, and nisab is checked only on each anniversary of that first day.
+    # Stock held on the first window day has an unknown start; the user's hawl
+    # start date does not apply to trade, so its dates stay estimates.
     def end_of_hawl_outcome
       hawl = nil
       completed = []
+      start_unknown = false
 
       dates.each_with_index do |date, index|
         # A missing conversion here represents positive stock. Its monetary
@@ -117,28 +133,35 @@ class Zakat::HawlTracker
           next
         end
 
-        hawl ||= new_hawl(date)
+        hawl ||= new_hawl(date).merge(start_unknown: index.zero?)
         next unless hawl[:due] == date
 
         return missing(index) if values[index].nil?
 
-        completed << Zakat::Lot.new(start_date: hawl[:start], amount: values[index], due_date: date) if values[index] >= nisab
+        if values[index] >= nisab
+          completed << Zakat::Lot.new(start_date: hawl[:start], amount: values[index], due_date: date)
+          start_unknown = true if hawl[:start_unknown]
+        end
         renew(hawl)
       end
+      # No stock today leaves no hawl, so only a running one can still be open.
+      start_unknown = true if hawl&.dig(:start_unknown)
 
       # All anniversaries were valued. Today's unpriced stock only prevents
       # estimating the open lot, whose dates are already known.
       if values.last.nil?
         return Outcome.new(status: status(completed, :in_hawl), hawl_start: hawl[:start], due_date: hawl[:due],
-                           completed: completed, missing_index: values.size - 1)
+                           completed: completed, missing_index: values.size - 1, start_unknown: start_unknown,
+                           due_date_estimated: hawl[:start_unknown])
       end
 
       if values.last.positive?
         open_lot = Zakat::Lot.new(start_date: hawl[:start], amount: values.last, due_date: hawl[:due])
         Outcome.new(status: status(completed, :in_hawl), hawl_start: hawl[:start], due_date: open_lot.due_date,
-                    lots: [ open_lot ], completed: completed)
+                    lots: [ open_lot ], completed: completed, start_unknown: start_unknown,
+                    due_date_estimated: hawl[:start_unknown])
       else
-        Outcome.new(status: status(completed, :empty), completed: completed)
+        Outcome.new(status: status(completed, :empty), completed: completed, start_unknown: start_unknown)
       end
     end
 
@@ -163,6 +186,22 @@ class Zakat::HawlTracker
 
     def new_lot(start, amount)
       new_hawl(start).merge(amount: amount)
+    end
+
+    # The lot that holds the wealth already there on the first window day.
+    # With an older user hawl start it is placed in that hawl's current year:
+    # the first anniversary strictly after the window start is its due date.
+    # The anchor and year are kept, so `renew` still restores day 30 after a
+    # shorter month. Without an older start date, the window start is used and
+    # the lot is marked as an estimate.
+    def opening_lot(amount)
+      return new_lot(dates.first, amount).merge(start_unknown: hawl_start_date.nil?) unless hawl_start_date && hawl_start_date < dates.first
+
+      anchor = hawl_start_date
+      year = 1
+      year += 1 until Zakat::HijriDate.shift_years(anchor, year) > dates.first
+      { anchor: anchor, year: year, amount: amount,
+        start: Zakat::HijriDate.shift_years(anchor, year - 1), due: Zakat::HijriDate.shift_years(anchor, year) }
     end
 
     def apply_flow(lots, flow, date)

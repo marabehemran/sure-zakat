@@ -40,6 +40,11 @@
     <% if (date = result.nearest_due_date) %>
       <p class="text-xl font-medium text-primary mt-2"><%= format_date(date) %></p>
       <p class="text-sm text-secondary mt-1"><%= Zakat::HijriDate.from_date(date) %></p>
+      <% if result.nearest_due_date_estimated? %>
+        <p class="mt-2" id="zakat_nearest_due_estimated">
+          <%= render DS::Pill.new(label: t("zakats.summary.estimated"), tone: :warning, marker: false, title: t("zakats.summary.estimated_hint")) %>
+        </p>
+      <% end %>
     <% else %>
       <p class="text-sm text-secondary mt-2"><%= t("zakats.summary.no_hawl") %></p>
     <% end %>

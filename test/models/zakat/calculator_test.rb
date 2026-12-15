@@ -434,6 +434,53 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
     end
   end
 
+  test "an older hawl start date fixes the anniversaries on consecutive days" do
+    start = Date.new(2020, 6, 1)
+    @today = Date.new(2026, 12, 15)
+    cash(40_000, since: (@today - start).to_i)
+    assert result.category(:cash).start_unknown, "without the date the start is before the window"
+    @profile.update!(hawl_start_date: start)
+
+    [ Date.new(2026, 12, 15), Date.new(2026, 12, 16) ].each do |today|
+      @today = today
+      assessment = result
+      category = assessment.category(:cash)
+      assert_equal [ Date.new(2024, 4, 18), Date.new(2025, 4, 8), Date.new(2026, 3, 28) ], category.completed.map(&:due_date)
+      assert_equal Date.new(2027, 3, 18), assessment.nearest_due_date
+      assert_equal 3000, assessment.due
+      assert_not category.start_unknown
+    end
+  end
+
+  test "a restart on a known date is not labeled estimated, but the notice stays for the earlier hawl" do
+    account = cash(40_000, since: 1500)
+    balance(account, 300, 100)
+    balance(account, 299, 40_000)
+
+    assessment = result
+    category = assessment.category(:cash)
+    assert_equal 2, category.completed.size, "the years before the break stay owed"
+    assert category.start_unknown
+    assert_equal @today - 299, category.hawl_start
+    assert_equal Zakat::HijriDate.anniversary(@today - 299), assessment.nearest_due_date
+    assert_not assessment.nearest_due_date_estimated?
+    assert assessment.alerts.any? { |alert| alert.key == :start_unknown }
+  end
+
+  test "a Zakat payment dated before the window is not counted as paid" do
+    start = Date.new(2020, 6, 1)
+    @today = Date.new(2026, 12, 15)
+    account = cash(40_000, since: (@today - start).to_i)
+    @profile.update!(hawl_start_date: start)
+    zakat = Category.find_or_create_zakat!(@family)
+    create_transaction(account: account, amount: 1000, category: zakat, date: Date.new(2023, 12, 1))
+
+    assessment = result
+    assert_equal Date.new(2023, 4, 30), assessment.category(:cash).completed.first.start_date
+    assert_equal 0, assessment.paid
+    assert_equal 3000, assessment.remaining
+  end
+
   private
     def result
       Zakat::Calculator.new(user: @user, profile: @profile.reload, today: @today).result

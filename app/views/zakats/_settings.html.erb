@@ -28,7 +28,8 @@
                         { label: t("zakats.settings.madhhab"), help_text: t("zakats.settings.madhhab_hint") } %>
         <%= form.select :nisab_basis, profile.madhhab_rules.nisab_bases.map { |basis| [ t("zakats.settings.bases.#{basis}"), basis ] },
                         { label: t("zakats.settings.nisab_basis") } %>
-        <%= form.date_field :hawl_start_date, label: t("zakats.settings.hawl_start_date") %>
+        <%= form.date_field :hawl_start_date, label: t("zakats.settings.hawl_start_date"), help_text: t("zakats.settings.hawl_start_date_hint"),
+                            max: Date.current %>
       </div>
       <%= form.submit t("zakats.settings.save") %>
     <% end %>

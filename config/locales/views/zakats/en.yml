@@ -46,6 +46,8 @@ en:
       enter_price: Enter today's gold or silver price below to compute the cash nisab.
       nearest_due_date: Next due date
       no_hawl: No hawl (one lunar year) is running.
+      estimated: Estimated
+      estimated_hint: This wealth is older than the period we check, so this date is an estimate.
     metal_prices:
       source: "Metals.Dev · %{currency} per gram"
       fresh: Current automatic prices
@@ -126,6 +128,12 @@ en:
         inventory: today’s inventory value and early payment estimate
         monthly: month-end balances
       receivable_collected: "%{account}: %{amount} was collected from an insolvent debtor. Pay zakat for the past years on the collected amount."
+      start_unknown:
+        title: Hawl dates are estimates
+        message: "%{categories}: this wealth is older than the period we check (the last 3 Hijri years), so we do not know when its hawl started. The hawl dates and amounts shown are estimates."
+        action: "For %{categories}, enter the date your hawl started to fix the dates."
+        link: Enter your hawl start date
+        trade: The hawl start date does not apply to trade goods, so their dates stay estimates.
     explanation:
       title: How we calculated it
       subtitle: One row per account, with the rule that applied and its source.
@@ -241,6 +249,7 @@ en:
         silver: 595 g of silver
         lowest: The lower of 85 g gold and 595 g silver
       hawl_start_date: Your hawl start date (optional)
+      hawl_start_date_hint: The day your wealth first reached the nisab, if you know it. Use it when your wealth is older than the last 3 Hijri years. It does not apply to trade goods.
       prices_hint: Enter a positive price with up to four decimal places, or leave it blank if unknown. The same prices apply to every day in the window.
       save: Save settings
     account_settings:

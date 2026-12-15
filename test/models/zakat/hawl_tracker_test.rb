@@ -231,7 +231,90 @@ class Zakat::HawlTrackerTest < ActiveSupport::TestCase
     end
   end
 
+  test "an older hawl start keeps the same anniversaries as the window moves" do
+    [ Date.new(2026, 12, 15), Date.new(2026, 12, 16) ].each do |today|
+      outcome = track_window(today, hawl_start_date: Date.new(2020, 6, 1))
+
+      assert_equal [ Date.new(2024, 4, 18), Date.new(2025, 4, 8), Date.new(2026, 3, 28) ], outcome.completed.map(&:due_date)
+      assert_equal Date.new(2023, 4, 30), outcome.completed.first.start_date
+      assert_equal Date.new(2027, 3, 18), outcome.due_date
+      assert_equal 3000, outcome.completed.sum(&:amount) * BigDecimal("0.025")
+      assert_not outcome.start_unknown
+    end
+  end
+
+  test "a window start on an anniversary of the older hawl start gives exactly three completed hawls" do
+    anchor = Zakat::HijriDate.new(1440, 3, 10).to_date
+    today = Zakat::HijriDate.new(1448, 3, 10).to_date
+    outcome = track_window(today, hawl_start_date: anchor)
+
+    expected = [ 1446, 1447, 1448 ].map { |year| Zakat::HijriDate.new(year, 3, 10).to_date }
+    assert_equal expected, outcome.completed.map(&:due_date)
+    assert_equal @dates.first, outcome.completed.first.start_date
+    assert_equal Zakat::HijriDate.new(1449, 3, 10).to_date, outcome.due_date
+  end
+
+  test "a break inside the window restarts from the restart date, not the older anchor" do
+    values = [ 40_000 ] * window(Date.new(2026, 12, 15)).size
+    values[200] = 100
+    outcome = track_window(Date.new(2026, 12, 15), values: values, hawl_start_date: Date.new(2020, 6, 1))
+    restart = @dates[201]
+
+    assert_equal @dates[200], outcome.broke_on
+    assert_equal restart, outcome.hawl_start
+    assert_equal [ Date.new(2024, 4, 18), Zakat::HijriDate.anniversary(restart), Zakat::HijriDate.shift_years(restart, 2) ],
+                 outcome.completed.map(&:due_date)
+  end
+
+  test "a day-30 anchor older than the window is restored after a clipped year" do
+    anchor = Zakat::HijriDate.new(1442, 12, 30).to_date
+    outcome = track_window(Zakat::HijriDate.new(1447, 1, 15).to_date, hawl_start_date: anchor)
+
+    expected = [ [ 1444, 29 ], [ 1445, 30 ], [ 1446, 29 ] ].map { |year, day| Zakat::HijriDate.new(year, 12, day).to_date }
+    assert_equal expected, outcome.completed.map(&:due_date)
+    assert_equal Zakat::HijriDate.new(1443, 12, 29).to_date, outcome.completed.first.start_date
+  end
+
+  test "wealth older than the window has an unknown start unless an older hawl start is given" do
+    today = Date.new(2026, 12, 15)
+
+    assert track_window(today).start_unknown
+    assert_not track_window(today, hawl_start_date: Date.new(2020, 6, 1)).start_unknown
+    assert track_window(today, rule: :end_of_hawl).start_unknown, "trade dates are estimates too"
+
+    values = [ 40_000 ] * window(today).size
+    values[10] = 100
+    assert_not track_window(today, values: values).start_unknown, "the opening lot broke before completing a year"
+    assert_not track_window(today, values: [ 0 ] * 10 + [ 40_000 ] * (window(today).size - 10)).start_unknown
+  end
+
+  test "only a due date from a lot with an unknown start is estimated" do
+    today = Date.new(2026, 12, 15)
+    assert track_window(today).due_date_estimated
+
+    values = [ 40_000 ] * window(today).size
+    values[500] = 100
+    outcome = track_window(today, values: values)
+    restart = @dates[501]
+
+    assert_equal [ Zakat::HijriDate.anniversary(@dates.first) ], outcome.completed.first(1).map(&:due_date)
+    assert outcome.start_unknown, "the completed hawl before the break still has estimated dates"
+    assert_equal restart, outcome.hawl_start
+    assert_not outcome.due_date_estimated, "the restart date is known"
+    assert track_window(today, rule: :end_of_hawl).due_date_estimated
+  end
+
   private
+    def window(today)
+      (Zakat::HijriDate.shift_years(today, -3)..today).to_a
+    end
+
+    def track_window(today, values: nil, rule: :every_day, hawl_start_date: nil)
+      @dates = window(today)
+      Zakat::HawlTracker.new(dates: @dates, values: values || [ 40_000 ] * @dates.size, nisab: 8500, rule: rule,
+                             hawl_start_date: hawl_start_date).outcome
+    end
+
     def assert_renewals(rule)
       start = Zakat::HijriDate.new(1444, 1, 1).to_date
       anniversaries = [ 1445, 1446, 1447 ].map { |year| Zakat::HijriDate.new(year, 1, 1).to_date }
