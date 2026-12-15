@@ -176,8 +176,8 @@ module ApplicationHelper
     )
   end
 
-  # Zakat page. Not preview-gated; desktop-only like Portfolio, since the
-  # mobile bar is already full.
+  # Zakat page. Not preview-gated; desktop-only in the nav because the mobile
+  # bar is full. On phones it is reached from the user menu.
   def zakat_nav_item
     {
       name: t("layouts.application.nav.zakat"),

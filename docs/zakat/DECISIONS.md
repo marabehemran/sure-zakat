@@ -59,11 +59,13 @@ that change results.
 | T21 | "Pay everything now" is 2.5% of today's value in every category at or above nisab. **(build)** | Spec §6.5. |
 | T22 | The Hijri calendar is tabular with the civil epoch. Day 30 of a month that has 29 days in the target year becomes day 29. **(build)** | Spec §6.7. |
 | T30 | Z02: wealth already above nisab on the first window day is anchored to an older `hawl_start_date` (its Hijri anniversaries, not 354-day steps). Without one, the dates are marked as estimates (`start_unknown`) and the page asks for the date; trade only says they are estimates. Payments before the window are never counted. The window stays three Hijri years. **(build)** | The window moves every day, so starting the lot on the window start moved every due date daily. Spec §6.3. |
+| T31 | Supersedes the claim in T20. Detection and amounts are unchanged, but a drop in an insolvent receivable's balance does not prove collection (it can be a correction or write-off). The alert is `receivable_balance_dropped` and says zakat for past years may be due only if the money was received. **(build)** | The old wording told users money was collected when it may not have been. No ruling changes. |
 
 ### Page
 | # | Decision | Why |
 |---|---|---|
 | T23 | The Zakat nav item is not preview-gated, and it is desktop-only like Portfolio because the mobile bar is full. **(build)** | Spec §8. |
+| T32 | Supersedes the "desktop-only" part of T23. The bottom bar is unchanged, but the user menu has a Zakat link shown below the `lg` breakpoint (not in intro mode), so phones can reach the page. **(build)** | The page was unreachable on phones. |
 | T24 | Per-account settings are inline, one expandable card per account, rather than a dialog. The asset type is changed in the account's own edit form. **(build)** | No extra routes beyond spec §8. |
 | T25 | The sync banner shows while the family or any of the user's finance accounts has a visible sync. **(build)** | Entry edits sync the account only, not the family. |
 | T26 | A setting for an account outside `Current.user.finance_accounts` returns 404. **(build)** | Spec §11 test 12. |

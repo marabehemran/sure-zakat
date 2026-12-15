@@ -148,7 +148,7 @@ en:
         metal: today's metal prices
         inventory: today’s inventory value and early payment estimate
         monthly: month-end balances
-      receivable_collected: "%{account}: %{amount} was collected from an insolvent debtor. Pay zakat for the past years on the collected amount."
+      receivable_balance_dropped: "The balance of %{account} dropped by %{amount}. If you received this money, zakat for past years may be due on it. If it was a correction or a write-off, there is nothing to do here."
       start_unknown:
         title: Hawl dates are estimates
         message: "%{categories}: this wealth is older than the period we check (the last 3 Hijri years), so we do not know when its hawl started. The hawl dates and amounts shown are estimates."

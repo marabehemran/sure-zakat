@@ -214,23 +214,24 @@ class Zakat::CalculatorTest < ActiveSupport::TestCase
     assert_equal 250, result.due
   end
 
-  test "money collected from an insolvent debtor raises an alert" do
+  test "a balance drop on an insolvent receivable raises a balance-dropped alert" do
     receivable = account(OtherAsset, "receivable")
     setting(receivable, debtor_status: "insolvent")
     balance(receivable, 400, 5000)
     balance(receivable, 20, 3000)
 
-    alert = result.alerts.find { |a| a.key == :receivable_collected }
+    alert = result.alerts.find { |a| a.key == :receivable_balance_dropped }
     assert_equal receivable, alert.params[:account]
     assert_equal 2000, alert.params[:amount]
+    assert_equal receivable.currency, alert.params[:currency]
   end
 
-  test "no collection alert while the insolvent receivable is unchanged" do
+  test "no balance-dropped alert while the insolvent receivable is unchanged" do
     receivable = account(OtherAsset, "receivable")
     setting(receivable, debtor_status: "insolvent")
     balance(receivable, 400, 5000)
 
-    assert result.alerts.none? { |a| a.key == :receivable_collected }
+    assert result.alerts.none? { |a| a.key == :receivable_balance_dropped }
   end
 
   test "gold without a weight uses its money value at today's price" do

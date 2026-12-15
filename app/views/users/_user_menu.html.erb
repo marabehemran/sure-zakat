@@ -55,6 +55,13 @@
         icon: "settings",
         href: intro_mode ? settings_profile_path : accounts_path(return_to: request.fullpath)
       ) %>
+      <%# The bottom bar is full on phones, so Zakat is reached from this menu
+          below the `lg` breakpoint; from `lg` up it is in the sidebar. %>
+      <% unless intro_mode %>
+        <div class="lg:hidden" data-testid="user-menu-zakat">
+          <%= render DS::MenuItem.new(variant: "link", roving: false, text: t("layouts.application.nav.zakat"), icon: "hand-coins", href: zakat_path) %>
+        </div>
+      <% end %>
       <%= render DS::MenuItem.new(variant: "link", roving: false, text: t(".changelog"), icon: "box", href: changelog_path) %>
 
       <% if self_hosted? && !intro_mode %>

@@ -90,7 +90,7 @@ The subtype list and extra settings are in `SPEC.md` §4.7.
 | `worn_jewelry` | ❌ | – |
 | `hoarded_jewelry` | ✅ | `gold` |
 | `collectibles` | ❌ | – |
-| `receivable` | ⚙️ `debtor_status: solvent` (default) → ✅ `cash` every year. `insolvent` → ❌ now, and when the balance drops (money collected) show an alert: "pay zakat for the past years on the collected amount" | `cash` |
+| `receivable` | ⚙️ `debtor_status: solvent` (default) → ✅ `cash` every year. `insolvent` → ❌ now, and when the balance drops show an alert: "if you received this money, zakat for past years may be due on it; if it was a correction or write-off, nothing to do" | `cash` |
 | `inventory` | ✅ market value at end of hawl | `trade` |
 | none (legacy) | ⚙️ `zakatable_percent`, **default ❌** until the user picks a subtype or a percent; with a percent → `cash` | – |
 

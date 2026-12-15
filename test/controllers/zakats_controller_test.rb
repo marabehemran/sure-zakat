@@ -186,6 +186,33 @@ class ZakatsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#zakat_category_cash", text: /Price needed/
   end
 
+  test "correcting an insolvent receivable in the account form never claims money was collected" do
+    # Balances are built by the real create and edit forms plus the sync jobs,
+    # since a sync rebuilds any balance row written by hand.
+    perform_enqueued_jobs do
+      post other_assets_path, params: { account: {
+        name: "Old loan", balance: "5000", currency: "USD", accountable_type: "OtherAsset", subtype: "receivable",
+        opening_balance_date: 400.days.ago.to_date.iso8601
+      } }
+    end
+    receivable = @user.family.accounts.find_by!(name: "Old loan")
+    @profile.account_settings.create!(account: receivable, debtor_status: "insolvent")
+
+    perform_enqueued_jobs do
+      patch other_asset_path(receivable), params: { account: { name: "Old loan", balance: "3000", currency: "USD" } }
+    end
+    assert_equal 3000, receivable.reload.balance
+
+    get zakat_path
+
+    assert_response :success
+    alerts = css_select("#zakat_alerts").text.squish
+    assert_includes alerts, "The balance of Old loan dropped by $2,000.00."
+    assert_includes alerts, "If it was a correction or a write-off, there is nothing to do here."
+    assert_no_match(/was collected/i, alerts)
+    assert_no_match(/Pay zakat for the past years/i, alerts)
+  end
+
   test "partial assessment labels the subtotal and keeps cash visible" do
     @profile.update!(silver_price_per_gram: nil)
     silver = @user.family.accounts.create!(owner: @user, name: "Silver", balance: 0, currency: "USD",

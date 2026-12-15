@@ -32,8 +32,8 @@
          when :hawl_broke
            t("zakats.alerts.hawl_broke", category: zakat_category_name(alert.params[:category]),
              broke_on: zakat_dates(alert.params[:broke_on]), new_start: zakat_dates(alert.params[:new_start]))
-         when :receivable_collected
-           t("zakats.alerts.receivable_collected", account: alert.params[:account].name, amount: zakat_money(alert.params[:amount], alert.params[:currency]))
+         when :receivable_balance_dropped
+           t("zakats.alerts.receivable_balance_dropped", account: alert.params[:account].name, amount: zakat_money(alert.params[:amount], alert.params[:currency]))
          else
            t("zakats.alerts.#{alert.key}", account: alert.params[:account]&.name)
          end %>

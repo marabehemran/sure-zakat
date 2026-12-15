@@ -24,7 +24,8 @@ The full specification is in [`docs/zakat/SPEC.md`](zakat/SPEC.md).
   - a hawl (one lunar year) broke after your own start date;
   - a negative balance;
   - a missing exchange rate;
-  - money collected from an insolvent debtor (pay the past years on it).
+  - the balance of an insolvent receivable dropped (zakat for past years may
+    be due if you received the money; nothing is due for a correction).
 - **Categories:** cash, gold, silver, trade goods and shares. Each has its own
   nisab, status, hawl start and next due date, plus the money that completed
   its year and the money still completing its year.
@@ -219,8 +220,9 @@ Decisions made during the build:
   gram (spec §4.7). Gold without a weight (or without a karat) uses its
   balance, converted to grams at today's price for the nisab check, and the
   page asks for the weight.
-- Money collected from an insolvent debtor is found from drops in the
-  receivable's balance over the window.
+- Drops in an insolvent receivable's balance over the window raise an alert.
+  A drop does not prove collection, so the alert asks you to check whether you
+  received the money.
 - Payments count from the start of the earliest hawl still owed or running,
   but never from before the start of the three-year window.
 - Wealth already there on the first day of the window: if your hawl start date

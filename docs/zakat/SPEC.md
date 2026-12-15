@@ -288,7 +288,7 @@ Each madhhab file has a table with its answers to these. A madhhab may need a ne
    - due now, with paid and remaining;
    - cash nisab, with W today;
    - nearest due date, Gregorian and Hijri.
-2. **Alerts:** hawl broke, price missing, sync running, insolvent receivable collected, negative balance.
+2. **Alerts:** hawl broke, price missing, sync running, insolvent receivable balance dropped, negative balance.
 3. **Per-category cards:** status (above or below nisab), hawl start and due date, and lots with their due dates.
 4. **"How we calculated it" table:** one row per account (§6.8), plus a liabilities section marked "not deducted ({madhhab})" or "deducted ({madhhab})".
 5. **"Pay everything now" box** (early payment).
@@ -344,7 +344,7 @@ These are recorded in `docs/zakat.md` ("Decisions made during the build"). They 
 - Derive status from independent assessments, excluding combined display rows. Missing assessments yield partial or incomplete results. A known gross with gaps in settlement, current debt or month-end data is partial. Suppress only dependent totals. Alerts identify the pair, purpose and outer bounds of affected dates, which may be nonconsecutive.
 - No maximum rate age, triangulation or historical metal quotes are assumed. Manual metal prices use today's applicable FX throughout the window. Recalculating after a price change or historical backfill may change past dues.
 - Gold without a weight (or without a karat) uses its balance, converted to grams at today's price for the nisab check, and the page asks for the weight.
-- Money collected from an insolvent debtor is found from drops in the receivable's balance over the window.
+- Drops in an insolvent receivable's balance over the window raise an alert. A drop does not prove collection, so the alert says the zakat for past years may be due if the money was received, and that nothing is due if it was a correction or write-off (DECISIONS T31).
 - Payments count from the start of the earliest hawl still owed or running, but never from before the window start.
 - A `hawl_start_date` older than the window is trusted for the time before the window: balances before the window are not checked for breaks.
 - All wealth held on the first window day is treated as one lot, with one start date.

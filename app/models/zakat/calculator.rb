@@ -580,11 +580,11 @@ class Zakat::Calculator
       unknown = categories.select(&:start_unknown).map(&:key)
       list << Zakat::Result::Alert.new(key: :start_unknown, params: { categories: unknown }) if unknown.any?
       line_items.select { |item| item.rule_key == :receivable_insolvent }.each do |item|
-        collected = collected_amount(item.account)
-        next unless collected.positive?
+        dropped = balance_drop_amount(item.account)
+        next unless dropped.positive?
 
-        params = { account: item.account, amount: collected, currency: item.currency }
-        list << Zakat::Result::Alert.new(key: :receivable_collected, params: params)
+        params = { account: item.account, amount: dropped, currency: item.currency }
+        list << Zakat::Result::Alert.new(key: :receivable_balance_dropped, params: params)
       end
       (line_items + liabilities).each do |item|
         list << Zakat::Result::Alert.new(key: :negative_balance, params: { account: item.account }) if item.negative_balance?
@@ -592,9 +592,10 @@ class Zakat::Calculator
       list + converter.gaps.map { |gap| Zakat::Result::Alert.new(key: :fx_missing, params: gap) }
     end
 
-    # Money collected from an insolvent debtor shows as drops in the
-    # receivable's balance over the window (spec §4.7).
-    def collected_amount(account)
+    # A drop in an insolvent receivable's balance may be money received, but it
+    # may also be a correction or write-off, so the alert only reports the drop
+    # and never claims collection (spec §4.7).
+    def balance_drop_amount(account)
       values = native_series[account.id][:values]
       values.each_cons(2).sum(0.to_d) { |before, after| [ before - after, 0 ].max }
     end
